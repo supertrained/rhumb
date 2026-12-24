@@ -119,3 +119,21 @@ describe("RH-07bc astro reads", () => {
     assert.equal(leaderboard.includes("1048"), false);
   });
 });
+
+describe("service page reads", () => {
+  const scoreFn = api.slice(
+    api.indexOf("async function getServiceScoreFromSupabase"),
+    api.indexOf("async function getCategoriesFromSupabase"),
+  );
+
+  it("does not ask services for columns the table does not have", () => {
+    assert.doesNotMatch(api, /select=[^`"]*\b(base_url|docs_url|openapi_url|mcp_server_url)\b/);
+  });
+
+  it("starts the score, failure mode and evidence reads together", () => {
+    const batch = scoreFn.match(/await Promise\.all\(\[([\s\S]*?)\]\);/)?.[1] ?? "";
+    assert.match(batch, /scores\?service_slug=eq\./);
+    assert.match(batch, /failure_modes\?service_slug=eq\./);
+    assert.match(batch, /getEvidenceStats\(slug\)/);
+  });
+});

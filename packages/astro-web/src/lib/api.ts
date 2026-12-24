@@ -134,13 +134,6 @@ type SupabaseScore = {
   autonomy_score: number | null;
 };
 
-type SupabaseServiceLinks = {
-  base_url: string | null;
-  docs_url: string | null;
-  openapi_url: string | null;
-  mcp_server_url: string | null;
-};
-
 type SupabaseServiceReview = {
   id: string;
   headline: string | null;
@@ -293,36 +286,29 @@ async function getLeaderboardFromSupabase(
 async function getServiceScoreFromSupabase(
   slug: string
 ): Promise<ServiceScoreViewModel | null> {
-  // Get latest score for this service
-  const scores = await supabaseFetch<SupabaseScore[]>(
-    `scores?service_slug=eq.${encodeURIComponent(slug)}&order=calculated_at.desc&limit=1`
-  );
+  // These reads depend only on the slug, so start them together:
+  // latest score, active failure modes, and evidence stats for tier computation.
+  const [scores, failures, evidence] = await Promise.all([
+    supabaseFetch<SupabaseScore[]>(
+      `scores?service_slug=eq.${encodeURIComponent(slug)}&order=calculated_at.desc&limit=1`
+    ),
+    supabaseFetch<Array<{
+      id: string;
+      title: string;
+      description: string;
+      severity: string;
+      frequency: string;
+      agent_impact: string | null;
+      workaround: string | null;
+      category: string;
+    }>>(
+      `failure_modes?service_slug=eq.${encodeURIComponent(slug)}&resolved_at=is.null&order=severity.asc`
+    ),
+    getEvidenceStats(slug),
+  ]);
 
   if (!scores || scores.length === 0) return null;
   const sc = scores[0];
-  const serviceLinks = await supabaseFetch<SupabaseServiceLinks[]>(
-    `services?slug=eq.${encodeURIComponent(slug)}&select=base_url,docs_url,openapi_url,mcp_server_url&limit=1`
-  );
-  const links = serviceLinks?.[0] ?? {
-    base_url: null,
-    docs_url: null,
-    openapi_url: null,
-    mcp_server_url: null,
-  };
-
-  // Fetch active failure modes from Supabase
-  const failures = await supabaseFetch<Array<{
-    id: string;
-    title: string;
-    description: string;
-    severity: string;
-    frequency: string;
-    agent_impact: string | null;
-    workaround: string | null;
-    category: string;
-  }>>(
-    `failure_modes?service_slug=eq.${encodeURIComponent(slug)}&resolved_at=is.null&order=severity.asc`
-  );
 
   let activeFailures = (failures ?? []).map(f => ({
     id: f.id,
@@ -350,8 +336,6 @@ async function getServiceScoreFromSupabase(
     }
   }
 
-  // Fetch evidence stats for tier computation
-  const evidence = await getEvidenceStats(slug);
   const evidenceTier = computeEvidenceTier(sc.aggregate_recommendation_score !== null, evidence.count);
 
   return {
@@ -377,10 +361,11 @@ async function getServiceScoreFromSupabase(
     g1Rationale: sc.governance_readiness_rationale ?? null,
     w1Rationale: sc.web_accessibility_rationale ?? null,
     autonomyTier: sc.autonomy_score != null ? (sc.autonomy_score >= 7.5 ? 'L4' : sc.autonomy_score >= 6.0 ? 'L3' : sc.autonomy_score >= 5.0 ? 'L2' : 'L1') : null,
-    baseUrl: links.base_url,
-    docsUrl: links.docs_url,
-    openapiUrl: links.openapi_url,
-    mcpServerUrl: links.mcp_server_url,
+    // The services table has no link URL columns, so direct mode has none to show.
+    baseUrl: null,
+    docsUrl: null,
+    openapiUrl: null,
+    mcpServerUrl: null,
     evidenceTier,
     evidenceTierLabel: EVIDENCE_TIER_LABELS[evidenceTier],
     evidenceCount: evidence.count,
