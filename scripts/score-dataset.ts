@@ -373,6 +373,7 @@ export async function runDatasetScoring(options: {
   dryRun?: boolean;
   apiUrl?: string;
   persistToApi?: boolean;
+  outputPath?: string;
 } = {}): Promise<ScoringRunResult> {
   const { dryRun = false, apiUrl = "http://localhost:8000", persistToApi = false } = options;
   const startTime = Date.now();
@@ -496,7 +497,7 @@ export async function runDatasetScoring(options: {
   console.log("");
 
   // 5. Write results to disk
-  const outputPath = path.join(__dirname, "..", "artifacts", "dataset-scores.json");
+  const outputPath = options.outputPath ?? path.join(__dirname, "..", "artifacts", "dataset-scores.json");
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, JSON.stringify({
     metadata: {

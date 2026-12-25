@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import YAML from "yaml";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import {
   SERVICE_DIMENSIONS,
@@ -20,10 +21,15 @@ const dataset = YAML.parse(datasetContent);
 const datasetSlugs: string[] = dataset.services.map((s: { slug: string }) => s.slug);
 
 let scoringResult: ScoringRunResult;
+// The run writes its results to a file. Keep that out of the tracked artifacts folder.
+const resultsDir = fs.mkdtempSync(path.join(os.tmpdir(), "dataset-scores-"));
+const artifactPath = path.join(resultsDir, "dataset-scores.json");
 
 beforeAll(async () => {
-  scoringResult = await runDatasetScoring({ dryRun: true });
+  scoringResult = await runDatasetScoring({ dryRun: true, outputPath: artifactPath });
 }, 30_000);
+
+afterAll(() => fs.rmSync(resultsDir, { recursive: true, force: true }));
 
 // ─── AN Score v0.2 Weights (mirrored from Python engine) ───
 
@@ -193,9 +199,6 @@ describe("Error Scenario Handling", () => {
   });
 
   it("should produce a valid results artifact file", () => {
-    const artifactPath = path.join(
-      __dirname, "../../../artifacts/dataset-scores.json",
-    );
     expect(fs.existsSync(artifactPath)).toBe(true);
 
     const artifact = JSON.parse(fs.readFileSync(artifactPath, "utf-8"));

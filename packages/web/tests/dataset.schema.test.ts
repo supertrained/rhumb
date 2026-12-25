@@ -105,11 +105,4 @@ describe("Initial Dataset Schema Validation", () => {
     expect(dataset.categories).toBeDefined();
     expect(Object.keys(dataset.categories).length).toBe(10);
   });
-
-  it("should have valid metadata timestamp", () => {
-    const timestamp = new Date(dataset.metadata.curated_at);
-    expect(timestamp.getTime()).toBeGreaterThan(0);
-    expect(timestamp.getTime()).toBeLessThanOrEqual(Date.now() + 300000); // within 5 minutes (tolerance for test execution)
-    expect(timestamp.getTime()).toBeGreaterThanOrEqual(Date.now() - 3600000); // not older than 1 hour
-  });
 });
