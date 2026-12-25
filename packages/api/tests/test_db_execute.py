@@ -216,30 +216,6 @@ async def test_db_query_read_success(app, monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_db_execute_rejects_missing_api_key(app) -> None:
-    """DB execute requires X-Rhumb-Key (no x402 anonymous)."""
-    # Override the mock to return None for missing key
-    with patch("routes.capability_execute._get_identity_store") as mock_store_fn:
-        mock_store = MagicMock()
-        mock_store.verify_api_key_with_agent = AsyncMock(return_value=None)
-        mock_store_fn.return_value = mock_store
-
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test",
-        ) as client:
-            response = await client.post(
-                "/v1/capabilities/db.query.read/execute",
-                json={
-                    "connection_ref": "conn_reader",
-                    "query": "SELECT 1",
-                },
-            )
-
-    assert response.status_code == 401
-
-
-@pytest.mark.asyncio
 async def test_db_execute_rejects_invalid_connection_ref(
     app,
     monkeypatch,

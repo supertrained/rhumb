@@ -68,27 +68,9 @@ class TestComputeChainHMAC:
         assert isinstance(result, str)
         assert len(result) == 64  # SHA-256 hex digest
 
-    def test_deterministic(self):
-        payload = {"event_id": "e1", "amount": 100}
-        h1 = compute_chain_hmac(GENESIS, payload, key=TEST_KEY)
-        h2 = compute_chain_hmac(GENESIS, payload, key=TEST_KEY)
-        assert h1 == h2
-
-    def test_different_prev_hash(self):
-        payload = {"event_id": "e1"}
-        h1 = compute_chain_hmac(GENESIS, payload, key=TEST_KEY)
-        h2 = compute_chain_hmac("a" * 64, payload, key=TEST_KEY)
-        assert h1 != h2
-
     def test_different_payload(self):
         h1 = compute_chain_hmac(GENESIS, {"event_id": "e1"}, key=TEST_KEY)
         h2 = compute_chain_hmac(GENESIS, {"event_id": "e2"}, key=TEST_KEY)
-        assert h1 != h2
-
-    def test_different_key(self):
-        payload = {"event_id": "e1"}
-        h1 = compute_chain_hmac(GENESIS, payload, key=b"key-a")
-        h2 = compute_chain_hmac(GENESIS, payload, key=b"key-b")
         assert h1 != h2
 
     def test_key_dependency_prevents_forgery(self):

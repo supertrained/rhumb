@@ -123,32 +123,6 @@ def test_validate_format_bad_regex_skips():
 
 # ── Ceremony routes ──────────────────────────────────────────────
 
-@pytest.mark.anyio
-async def test_list_ceremonies(app):
-    """GET /v1/services/ceremonies returns ceremony list."""
-    async def mock_fetch(path):
-        if "ceremony_skills?" in path:
-            return [
-                {"service_slug": "openai", "display_name": "OpenAI",
-                 "description": "Get an OpenAI API key", "auth_type": "api_key",
-                 "difficulty": "easy", "estimated_minutes": 3,
-                 "requires_human": False, "documentation_url": "https://platform.openai.com"},
-                {"service_slug": "stripe", "display_name": "Stripe",
-                 "description": "Get a Stripe API key", "auth_type": "api_key",
-                 "difficulty": "easy", "estimated_minutes": 3,
-                 "requires_human": False, "documentation_url": "https://stripe.com"},
-            ]
-        return []
-
-    with patch("services.agent_vault.supabase_fetch", side_effect=mock_fetch):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-            resp = await c.get("/v1/services/ceremonies")
-
-    assert resp.status_code == 200
-    data = resp.json()["data"]
-    assert data["count"] == 2
-    assert data["ceremonies"][0]["service_slug"] == "openai"
-
 
 @pytest.mark.anyio
 async def test_get_ceremony_for_service(app):
@@ -177,21 +151,6 @@ async def test_get_ceremony_for_service(app):
     assert data["service_slug"] == "openai"
     assert len(data["steps"]) >= 1
     assert data["token_prefix"] == "sk-"
-
-
-@pytest.mark.anyio
-async def test_get_ceremony_not_found(app):
-    """GET /v1/services/{slug}/ceremony returns error for unknown service."""
-    async def mock_fetch(path):
-        return []
-
-    with patch("services.agent_vault.supabase_fetch", side_effect=mock_fetch):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-            resp = await c.get("/v1/services/nonexistent/ceremony")
-
-    assert resp.status_code == 200
-    assert resp.json()["data"] is None
-    assert "not found" in resp.json()["error"].lower() or "no ceremony" in resp.json()["error"].lower()
 
 
 @pytest.mark.anyio

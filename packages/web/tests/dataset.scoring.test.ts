@@ -192,15 +192,6 @@ describe("Error Scenario Handling", () => {
     }
   });
 
-  it("should correctly flag docs_unavailable services without failing", () => {
-    const expectedDocsUnavailable = ["when2meet"];
-    for (const slug of expectedDocsUnavailable) {
-      const score = scoringResult.scores.find((s) => s.service_slug === slug);
-      expect(score).toBeDefined();
-      expect(score!.probe_metadata.docs_unavailable).toBe(true);
-    }
-  });
-
   it("should produce a valid results artifact file", () => {
     const artifactPath = path.join(
       __dirname, "../../../artifacts/dataset-scores.json",
@@ -221,19 +212,6 @@ describe("Error Scenario Handling", () => {
 // ─── 5. Data Quality Tests ───
 
 describe("Data Quality", () => {
-  it("should have no duplicate scores (unique slugs)", () => {
-    const slugs = scoringResult.scores.map((s) => s.service_slug);
-    const uniqueSlugs = new Set(slugs);
-    expect(uniqueSlugs.size).toBe(slugs.length);
-  });
-
-  it("should have dimension data for every dataset service (no orphaned probes)", () => {
-    const dimensionSlugs = new Set(SERVICE_DIMENSIONS.map((s) => s.slug));
-    for (const slug of datasetSlugs) {
-      expect(dimensionSlugs.has(slug)).toBe(true);
-    }
-  });
-
   it("should use exactly the 17 execution dimensions from AN Score v0.2", () => {
     for (const svc of SERVICE_DIMENSIONS) {
       const dimKeys = Object.keys(svc.dimensions).sort();

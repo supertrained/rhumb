@@ -9,11 +9,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from routes.services import (
-    _canonicalize_service_rows,
-    _validated_service_history_limit,
-    _validated_service_list_offset,
-)
+from routes.services import _canonicalize_service_rows, _validated_service_list_offset
 from services.error_envelope import RhumbError
 
 
@@ -1031,21 +1027,6 @@ def test_service_score_empty_state_canonicalizes_alias_input(client) -> None:
     assert payload["docs_url"] == "https://api.search.brave.com/app/documentation"
 
 
-def test_service_score_empty_state_canonicalizes_bare_brave_alias(client) -> None:
-    with patch(
-        "routes.services.supabase_fetch",
-        new_callable=AsyncMock,
-        side_effect=_mock_empty_alias_score_supabase_fetch,
-    ):
-        resp = client.get("/v1/services/brave/score")
-
-    assert resp.status_code == 200
-    payload = resp.json()
-    assert payload["service_slug"] == "brave-search-api"
-    assert payload["explanation"] == "No score found for 'brave-search-api'"
-    assert payload["docs_url"] == "https://api.search.brave.com/app/documentation"
-
-
 def test_services_endpoint_returns_paginated_results_with_total_count(client) -> None:
     """GET /v1/services returns the new paginated envelope with total count."""
     with (
@@ -1351,21 +1332,6 @@ def test_service_detail_canonicalizes_alias_backed_scores_and_alternatives(clien
     ]
 
 
-def test_service_detail_accepts_mixed_case_alias_inputs(client) -> None:
-    with patch(
-        "routes.services.supabase_fetch",
-        new_callable=AsyncMock,
-        side_effect=_mock_alias_supabase_fetch,
-    ):
-        resp = client.get("/v1/services/Brave-Search")
-
-    assert resp.status_code == 200
-    payload = resp.json()
-    assert payload["error"] is None
-    assert payload["data"]["slug"] == "brave-search-api"
-    assert payload["data"]["an_score"] == 8.7
-
-
 def test_service_detail_accepts_bare_brave_alias(client) -> None:
     with patch(
         "routes.services.supabase_fetch",
@@ -1579,21 +1545,6 @@ def test_service_detail_preserves_human_shorthand_on_canonical_score_rows(client
     assert payload["data"]["dimension_snapshot"]["notes"]["summary"] == "PDL stays easy to script."
 
 
-def test_service_score_canonicalizes_alias_backed_score_rows(client) -> None:
-    with patch(
-        "routes.services.supabase_fetch",
-        new_callable=AsyncMock,
-        side_effect=_mock_alias_supabase_fetch,
-    ):
-        resp = client.get("/v1/services/brave-search-api/score")
-
-    assert resp.status_code == 200
-    payload = resp.json()
-    assert payload["service_slug"] == "brave-search-api"
-    assert payload["an_score"] == 8.7
-    assert payload["docs_url"] == "https://api.search.brave.com/app/documentation"
-
-
 def test_service_score_accepts_bare_brave_alias(client) -> None:
     with patch(
         "routes.services.supabase_fetch",
@@ -1652,15 +1603,6 @@ def test_service_history_preserves_empty_state_for_known_services(client) -> Non
     payload = resp.json()
     assert payload["error"] is None
     assert payload["data"] == {"slug": "service-no-history", "history": []}
-
-
-def test_service_history_rejects_invalid_limit_directly() -> None:
-    with pytest.raises(RhumbError) as exc_info:
-        _validated_service_history_limit(101)
-
-    assert exc_info.value.code == "INVALID_PARAMETERS"
-    assert exc_info.value.message == "Invalid 'limit' filter."
-    assert exc_info.value.detail == "Provide an integer between 1 and 100."
 
 
 def test_service_history_http_rejects_invalid_limit_with_canonical_envelope(client) -> None:

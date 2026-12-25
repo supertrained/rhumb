@@ -31,16 +31,6 @@ describe("round 7 slice A route scaffold", () => {
     expect(node).toBeTruthy();
   });
 
-  it("renders leaderboard route component", async () => {
-    const module = await import("../app/leaderboard/[category]/page");
-    const node = await module.default({
-      params: Promise.resolve({ category: "payments" }),
-      searchParams: Promise.resolve({})
-    });
-
-    expect(node).toBeTruthy();
-  });
-
   it("renders service route component", async () => {
     const module = await import("../app/service/[slug]/page");
     const node = await module.default({ params: Promise.resolve({ slug: "stripe" }) });

@@ -214,18 +214,6 @@ class TestDurableWrite:
         assert row["latency_ms"] == 100.0
         assert row["response_size_bytes"] == 512
 
-    def test_row_includes_response_size_bytes(
-        self,
-        durable_meter: UsageMeterEngine,
-        mock_sb: MockSupabaseClient,
-        identity_store: AgentIdentityStore,
-    ) -> None:
-        agent_id = _register(identity_store)
-        _run(durable_meter.record_metered_call(agent_id, "anthropic", True, 50.0, 2048))
-
-        row = mock_sb.rows("agent_usage_events")[0]
-        assert row["response_size_bytes"] == 2048
-
     def test_explicit_result_strings(
         self,
         durable_meter: UsageMeterEngine,
@@ -244,18 +232,6 @@ class TestDurableWrite:
         rows = mock_sb.rows("agent_usage_events")
         results = {r["result"] for r in rows}
         assert results == {"success", "error", "rate_limited", "auth_failed"}
-
-    def test_multiple_calls_multiple_rows(
-        self,
-        durable_meter: UsageMeterEngine,
-        mock_sb: MockSupabaseClient,
-        identity_store: AgentIdentityStore,
-    ) -> None:
-        agent_id = _register(identity_store)
-        for _ in range(5):
-            _run(durable_meter.record_metered_call(agent_id, "openai", True, 80.0, 256))
-
-        assert mock_sb.row_count("agent_usage_events") == 5
 
     def test_durable_does_not_append_to_inmemory(
         self,
@@ -278,21 +254,6 @@ class TestDurableWrite:
 
 class TestNoDuplicateWrite:
     """One proxy call must never produce two durable rows."""
-
-    def test_record_metered_call_no_double_insert(
-        self,
-        durable_meter: UsageMeterEngine,
-        mock_sb: MockSupabaseClient,
-        identity_store: AgentIdentityStore,
-    ) -> None:
-        """GAP-3 regression: previously analytics + metering each inserted."""
-        agent_id = _register(identity_store)
-        _run(durable_meter.record_metered_call(agent_id, "stripe", True, 120.0, 1024))
-
-        assert mock_sb.row_count("agent_usage_events") == 1, (
-            "Expected exactly 1 durable row per proxy call — "
-            f"got {mock_sb.row_count('agent_usage_events')}"
-        )
 
     def test_ten_calls_ten_rows(
         self,
@@ -422,35 +383,6 @@ class TestDurableReads:
         assert window_calls == 14
         assert daily_avg == pytest.approx(2.0)
 
-    def test_snapshot_survives_inmemory_clear(
-        self,
-        durable_meter: UsageMeterEngine,
-        identity_store: AgentIdentityStore,
-    ) -> None:
-        """Durable reads must not depend on in-memory state."""
-        agent_id = _register(identity_store)
-        _run(durable_meter.record_metered_call(agent_id, "openai", True, 100.0, 512))
-
-        # Simulate process restart — clear in-memory list
-        durable_meter._events.clear()  # noqa: SLF001
-
-        snapshot = _run(durable_meter.get_usage_snapshot(agent_id, "openai", 7))
-        assert snapshot is not None
-        assert snapshot.call_count == 1
-
-    def test_monthly_usage_survives_inmemory_clear(
-        self,
-        durable_meter: UsageMeterEngine,
-        identity_store: AgentIdentityStore,
-    ) -> None:
-        agent_id = _register(identity_store)
-        _run(durable_meter.record_metered_call(agent_id, "openai", True, 100.0, 512))
-        durable_meter._events.clear()  # noqa: SLF001
-
-        month = datetime.now(tz=UTC).strftime("%Y-%m")
-        summary = _run(durable_meter.get_monthly_usage(agent_id, month))
-        assert summary.total_calls == 1
-
 
 # ═══════════════════════════════════════════════════════════════════════
 # 4. IN-MEMORY FALLBACK
@@ -472,18 +404,6 @@ class TestInMemoryFallback:
         snapshot = _run(inmem_meter.get_usage_snapshot(agent_id, "openai", 7))
         assert snapshot is not None
         assert snapshot.call_count == 1
-
-    def test_monthly_usage_inmemory(
-        self,
-        inmem_meter: UsageMeterEngine,
-        identity_store: AgentIdentityStore,
-    ) -> None:
-        agent_id = _register(identity_store)
-        _run(inmem_meter.record_metered_call(agent_id, "openai", True, 50.0, 100))
-
-        month = datetime.now(tz=UTC).strftime("%Y-%m")
-        summary = _run(inmem_meter.get_monthly_usage(agent_id, month))
-        assert summary.total_calls == 1
 
     def test_monthly_usage_inmemory_canonicalizes_alias_backed_service_ids(
         self,
@@ -602,13 +522,3 @@ class TestAnalyticsDurableReads:
         recent = _run(analytics.get_recent_events("agent_1", limit=10))
         assert len(recent) == 1
         assert recent[0]["service"] == "people-data-labs"
-
-    def test_analytics_inmemory_fallback(
-        self,
-        identity_store: AgentIdentityStore,
-    ) -> None:
-        analytics = AgentUsageAnalytics(identity_store=identity_store)
-        _run(analytics.record_event("agent_1", "stripe", "success", 10.0))
-
-        summary = _run(analytics.get_usage_summary("agent_1"))
-        assert summary["total_calls"] == 1

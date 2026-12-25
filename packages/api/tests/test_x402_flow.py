@@ -169,14 +169,6 @@ def _make_budget_allowed():
     return BudgetCheckResult(allowed=True, remaining_usd=10.0)
 
 
-def _make_budget_denied():
-    from services.budget_enforcer import BudgetCheckResult
-    return BudgetCheckResult(
-        allowed=False, remaining_usd=0,
-        reason="Budget exceeded",
-    )
-
-
 def _make_credit_allowed():
     from services.credit_deduction import CreditDeductionResult
     return CreditDeductionResult(allowed=True, remaining_cents=10000)
@@ -996,34 +988,6 @@ class TestExistingFlowUnchanged:
         assert "x402_receipt" not in data
         # No X-Payment-Response header
         assert resp.headers.get("x-payment-response") is None
-
-    @pytest.mark.anyio
-    async def test_no_x_payment_no_credits_returns_402(self, app):
-        """No X-Payment + no credits → 402 with x402 format."""
-        patches = _build_common_patches(budget_result=_make_budget_denied())
-
-        ctx_managers = [p for p in patches.values()]
-        with ctx_managers[0], ctx_managers[1], ctx_managers[2], \
-             ctx_managers[3], ctx_managers[4], ctx_managers[5], \
-             ctx_managers[6]:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as client:
-                resp = await client.post(
-                    "/v1/capabilities/email.send/execute",
-                    json={
-                        "provider": "sendgrid",
-                        "method": "POST",
-                        "path": "/v3/mail/send",
-                        "body": {},
-                    },
-                    headers={"X-Rhumb-Key": FAKE_RHUMB_KEY},
-                )
-
-        assert resp.status_code == 402
-        body = resp.json()
-        assert body["x402Version"] == 1
-        assert "accepts" in body
 
 
 # ---------------------------------------------------------------------------

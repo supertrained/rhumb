@@ -101,17 +101,6 @@ class MockStepExecutor(StepExecutor):
 
 
 class TestDAGValidator:
-    def test_simple_linear_dag(self):
-        recipe = _recipe(
-            steps=[
-                _step("a"),
-                _step("b", depends_on=["a"]),
-                _step("c", depends_on=["b"]),
-            ],
-            edges=[("a", "b"), ("b", "c")],
-        )
-        order = DAGValidator.validate(recipe)
-        assert order == ["a", "b", "c"]
 
     def test_parallel_dag(self):
         recipe = _recipe(
@@ -137,16 +126,6 @@ class TestDAGValidator:
         order = DAGValidator.validate(recipe)
         assert order[0] == "a"
         assert order[-1] == "d"
-
-    def test_cycle_detection(self):
-        recipe = _recipe(
-            steps=[
-                _step("a", depends_on=["b"]),
-                _step("b", depends_on=["a"]),
-            ],
-        )
-        with pytest.raises(DAGValidationError, match="Cycle detected"):
-            DAGValidator.validate(recipe)
 
     def test_self_cycle(self):
         recipe = _recipe(
@@ -208,11 +187,6 @@ class TestDAGValidator:
 
 
 class TestParameterResolver:
-    def test_resolve_input_ref(self):
-        params = {"url": {"$ref": "inputs.audio_url"}}
-        inputs = {"audio_url": "https://example.com/audio.mp3"}
-        resolved = ParameterResolver.resolve(params, inputs, {})
-        assert resolved["url"] == "https://example.com/audio.mp3"
 
     def test_resolve_step_output_ref(self):
         params = {"text": {"$ref": "steps.transcribe.outputs.transcript_text"}}

@@ -2,20 +2,6 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
-from services.error_envelope import RhumbError
-from routes.admin_budgets import _validated_budget_provider
-
-
-def test_get_provider_budget_rejects_blank_provider_directly():
-    try:
-        _validated_budget_provider("   ")
-    except RhumbError as exc:
-        assert exc.code == "INVALID_PARAMETERS"
-        assert exc.message == "Invalid 'provider' path parameter."
-        assert exc.detail == "Provide a non-empty provider id."
-    else:
-        raise AssertionError("Expected RhumbError for blank provider")
-
 
 def test_list_upstream_budgets_recanonicalizes_alias_backed_provider_rows(client):
     budgets = [

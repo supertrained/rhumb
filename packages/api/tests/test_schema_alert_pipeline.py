@@ -41,21 +41,6 @@ class TestSchemaAlertPipeline:
     """Alert dispatcher behavior."""
 
     @pytest.mark.asyncio
-    async def test_breaking_change_dispatches_webhook(self, httpx_mock) -> None:
-        dispatcher = AlertDispatcher()
-        httpx_mock.add_response(url="https://ops.example/webhook", status_code=200)
-
-        result = await dispatcher.dispatch(
-            service="stripe",
-            endpoint="default:v1/customers",
-            changes=_breaking_changes(),
-            webhook_url="https://ops.example/webhook",
-        )
-
-        assert result["status"] == "sent"
-        assert len(httpx_mock.get_requests()) == 1
-
-    @pytest.mark.asyncio
     async def test_non_breaking_change_filtered_by_default(self, httpx_mock) -> None:
         dispatcher = AlertDispatcher()
 

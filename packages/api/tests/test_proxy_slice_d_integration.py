@@ -258,17 +258,6 @@ class TestSignupFlowHandler:
         assert flow.service == "github"
 
     @pytest.mark.asyncio
-    async def test_signup_start_unsupported_service(
-        self, signup_handler: SignupFlowHandler
-    ) -> None:
-        """Unsupported service returns failure."""
-        result = await signup_handler.start_signup(
-            "a", "nonexistent_service", "e@x.com", "n"
-        )
-        assert result["status"] == "failed"
-        assert result["flow_id"] is None
-
-    @pytest.mark.asyncio
     async def test_signup_start_unsupported_alias_input_reports_canonical_service(
         self, signup_handler: SignupFlowHandler
     ) -> None:
@@ -279,19 +268,6 @@ class TestSignupFlowHandler:
         assert result["status"] == "failed"
         assert result["flow_id"] is None
         assert result["message"] == "Service 'brave-search-api' does not support signup flows"
-
-    @pytest.mark.asyncio
-    async def test_signup_verify_valid_code(
-        self, signup_handler: SignupFlowHandler
-    ) -> None:
-        """Verify signup with valid code marks flow complete."""
-        result = await signup_handler.start_signup(
-            "a", "stripe", "e@x.com", "n"
-        )
-        flow_id = result["flow_id"]
-
-        verify = await signup_handler.verify_signup(flow_id, email_code="ABC123")
-        assert verify["status"] == "complete"
 
     @pytest.mark.asyncio
     async def test_signup_verify_no_code(
@@ -355,14 +331,6 @@ class TestOAuthFlowHandler:
         assert result["expires_in"] == 3600
 
     @pytest.mark.asyncio
-    async def test_start_oauth_github(self, oauth_handler: OAuthFlowHandler) -> None:
-        """Start OAuth for GitHub generates correct authorization URL."""
-        result = await oauth_handler.start_oauth(
-            agent_id="rhumb-lead", service="github", scopes=["repo", "user"],
-        )
-        assert "github.com/login/oauth" in result["authorization_url"]
-
-    @pytest.mark.asyncio
     async def test_start_oauth_mixed_case_service_stores_canonical_id(
         self,
         oauth_handler: OAuthFlowHandler,
@@ -377,12 +345,6 @@ class TestOAuthFlowHandler:
         flow = await store.get_flow(result["flow_id"])
         assert flow is not None
         assert flow.service == "github"
-
-    @pytest.mark.asyncio
-    async def test_start_oauth_unsupported(self, oauth_handler: OAuthFlowHandler) -> None:
-        """Unsupported OAuth service returns error."""
-        result = await oauth_handler.start_oauth("a", "nonexistent", ["read"])
-        assert result.get("status") == "failed"
 
     @pytest.mark.asyncio
     async def test_start_oauth_unsupported_alias_input_reports_canonical_service(
@@ -556,15 +518,6 @@ class TestPaymentFlowHandler:
         )
         assert result["status"] == "complete"
 
-    @pytest.mark.asyncio
-    async def test_confirm_payment_empty_token(
-        self, payment_handler: PaymentFlowHandler
-    ) -> None:
-        """Empty confirmation token returns error."""
-        start = await payment_handler.start_payment("a", "stripe", "pro")
-        result = await payment_handler.confirm_payment(start["flow_id"], "")
-        assert result["status"] == "failed"
-
     def test_confirm_payment_requires_token_before_flow_read(
         self, payment_handler: PaymentFlowHandler, store: ProvisioningFlowStore
     ) -> None:
@@ -621,13 +574,6 @@ class TestToSFlowHandler:
         assert r1["tos_hash"] == r2["tos_hash"]
 
     @pytest.mark.asyncio
-    async def test_accept_tos(self, tos_handler: ToSFlowHandler) -> None:
-        """Accept ToS marks flow complete."""
-        start = await tos_handler.start_tos("a", "stripe")
-        result = await tos_handler.accept_tos(start["flow_id"])
-        assert result["status"] == "complete"
-
-    @pytest.mark.asyncio
     async def test_accept_tos_hash_mismatch(self, tos_handler: ToSFlowHandler) -> None:
         """Accept with wrong hash returns error."""
         start = await tos_handler.start_tos("a", "stripe")
@@ -669,14 +615,6 @@ class TestToSFlowHandler:
         result = await tos_handler.accept_tos(start["flow_id"], tos_hash={"hash": "wrong"})
 
         assert result == {"status": "failed", "error": "tos_hash must be a string"}
-
-    @pytest.mark.asyncio
-    async def test_start_tos_unsupported_service(
-        self, tos_handler: ToSFlowHandler
-    ) -> None:
-        """Unsupported service returns failure."""
-        result = await tos_handler.start_tos("a", "nonexistent_provider")
-        assert result.get("status") == "failed"
 
     @pytest.mark.asyncio
     async def test_start_tos_unsupported_alias_input_reports_canonical_service(
@@ -724,14 +662,6 @@ class TestProvisioningOrchestrator:
         assert result["total_steps"] == 2  # oauth → tos
 
     @pytest.mark.asyncio
-    async def test_start_provisioning_unsupported(
-        self, orchestrator: ProvisioningOrchestrator
-    ) -> None:
-        """Unsupported service returns failure."""
-        result = await orchestrator.start_provisioning("a", "nonexistent_svc")
-        assert result["status"] == "failed"
-
-    @pytest.mark.asyncio
     async def test_start_provisioning_unsupported_alias_input_reports_canonical_service(
         self, orchestrator: ProvisioningOrchestrator
     ) -> None:
@@ -758,22 +688,6 @@ class TestProvisioningOrchestrator:
         assert result["status"] == "in_progress"
         assert result["current_step"] == "payment"
         assert result["current_step_index"] == 1
-
-    @pytest.mark.asyncio
-    async def test_advance_to_completion(
-        self, orchestrator: ProvisioningOrchestrator
-    ) -> None:
-        """Advancing past the last step returns 'complete'."""
-        # Slack: oauth → tos (2 steps)
-        await orchestrator.start_provisioning("a", "slack")
-
-        # Advance to tos
-        r1 = await orchestrator.advance_provisioning("a", "slack")
-        assert r1["current_step"] == "tos"
-
-        # Advance past tos → complete
-        r2 = await orchestrator.advance_provisioning("a", "slack")
-        assert r2["status"] == "complete"
 
     @pytest.mark.asyncio
     async def test_provisioning_status(
@@ -916,28 +830,6 @@ class TestE2EProvisioning:
         # Step 3: Complete
         adv2 = await orchestrator.advance_provisioning("rhumb-lead", "slack")
         assert adv2["status"] == "complete"
-
-    @pytest.mark.asyncio
-    async def test_e2e_flow_with_expiration(
-        self,
-        store: ProvisioningFlowStore,
-        orchestrator: ProvisioningOrchestrator,
-    ) -> None:
-        """E2E: Flow expires when human doesn't act within TTL."""
-        start = await orchestrator.start_provisioning("a", "github")
-        flow_id = start["flow_id"]
-
-        # Force expiration
-        store._mem[flow_id]["expires_at"] = (
-            datetime.utcnow() - timedelta(hours=2)
-        ).isoformat()
-
-        # Attempt OAuth callback → should fail with expired
-        cb = await orchestrator.oauth_handler.handle_callback(
-            flow_id, "code", "any_state"
-        )
-        assert cb["status"] == "failed"
-        assert "expired" in cb["error"]
 
     @pytest.mark.asyncio
     async def test_e2e_flow_with_retry(

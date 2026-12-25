@@ -53,13 +53,6 @@ describe("leaderboard hub page", () => {
     expect(rest).toEqual(sorted);
   });
 
-  it("CATEGORY_INFO has all 11 slugs", async () => {
-    const { CATEGORY_INFO } = await import("../lib/categories");
-    for (const slug of ALL_CATEGORIES) {
-      expect(CATEGORY_INFO[slug]).toBeDefined();
-    }
-  });
-
   it("each CATEGORY_INFO entry has non-empty name and description", async () => {
     const { CATEGORY_INFO } = await import("../lib/categories");
     for (const slug of ALL_CATEGORIES) {

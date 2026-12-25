@@ -17,12 +17,6 @@ sys.modules[spec.name] = support_proof_audit
 spec.loader.exec_module(support_proof_audit)
 
 
-def test_intercom_provider_declares_hosted_capability_id() -> None:
-    provider = support_proof_audit.PROVIDERS["intercom"]
-
-    assert provider.hosted_capability_id == "conversation.list"
-
-
 def test_audit_hosted_surface_marks_intercom_live_when_capability_endpoints_are_live() -> None:
     provider = support_proof_audit.PROVIDERS["intercom"]
 

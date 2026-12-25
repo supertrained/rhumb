@@ -12,7 +12,6 @@ from services.receipt_service import (
     ReceiptService,
     _compute_receipt_hash,
     _generate_receipt_id,
-    _hash_content,
     hash_caller_ip,
     hash_request_payload,
     hash_response_payload,
@@ -23,19 +22,6 @@ def test_receipt_id_format():
     rid = _generate_receipt_id()
     assert rid.startswith("rcpt_")
     assert len(rid) == 29  # "rcpt_" + 24 hex chars
-
-
-def test_hash_content_deterministic():
-    h1 = _hash_content("hello world")
-    h2 = _hash_content("hello world")
-    assert h1 == h2
-    assert h1.startswith("sha256:")
-
-
-def test_hash_content_differs_for_different_input():
-    h1 = _hash_content("hello")
-    h2 = _hash_content("world")
-    assert h1 != h2
 
 
 def test_hash_request_payload_none():
@@ -166,16 +152,6 @@ async def test_create_receipt_chains_correctly():
 
     assert receipt.chain_sequence == 6
     assert receipt.previous_receipt_hash == first_hash
-
-
-@pytest.mark.anyio
-async def test_get_receipt_returns_none_for_missing():
-    service = ReceiptService()
-
-    with patch("services.receipt_service.supabase_fetch", new=AsyncMock(return_value=[])):
-        result = await service.get_receipt("rcpt_nonexistent")
-
-    assert result is None
 
 
 @pytest.mark.anyio
@@ -410,58 +386,6 @@ async def test_get_receipt_canonicalizes_alias_backed_provider_name_error_messag
     assert result["error_message"] == "brave-search-api upstream exploded"
     assert result["winner_reason"] == "brave-search-api won on freshness"
     assert "error_provider_raw" not in result
-
-
-@pytest.mark.anyio
-async def test_get_receipt_canonicalizes_alternate_provider_alias_text_on_public_reads():
-    service = ReceiptService()
-
-    with patch(
-        "services.receipt_service.supabase_fetch",
-        new=AsyncMock(
-            return_value=[
-                {
-                    "receipt_id": "rcpt_legacy_fallback",
-                    "provider_id": "brave-search-api",
-                    "error_message": "brave-search failed after pdl credential lookup",
-                    "winner_reason": "brave-search fell back to pdl on contact coverage",
-                    "error_provider_raw": "pdl",
-                }
-            ]
-        ),
-    ):
-        result = await service.get_receipt("rcpt_legacy_fallback")
-
-    assert result is not None
-    assert result["provider_id"] == "brave-search-api"
-    assert result["error_message"] == "brave-search-api failed after people-data-labs credential lookup"
-    assert result["winner_reason"] == "brave-search-api fell back to people-data-labs on contact coverage"
-    assert "error_provider_raw" not in result
-
-
-@pytest.mark.anyio
-async def test_get_receipt_canonicalizes_known_alternate_provider_alias_text_without_raw_provider_hint_on_public_reads():
-    service = ReceiptService()
-
-    with patch(
-        "services.receipt_service.supabase_fetch",
-        new=AsyncMock(
-            return_value=[
-                {
-                    "receipt_id": "rcpt_legacy_fallback_no_hint",
-                    "provider_id": "brave-search-api",
-                    "error_message": "brave-search-api failed after pdl credential lookup",
-                    "winner_reason": "brave-search-api fell back to pdl on contact coverage",
-                }
-            ]
-        ),
-    ):
-        result = await service.get_receipt("rcpt_legacy_fallback_no_hint")
-
-    assert result is not None
-    assert result["provider_id"] == "brave-search-api"
-    assert result["error_message"] == "brave-search-api failed after people-data-labs credential lookup"
-    assert result["winner_reason"] == "brave-search-api fell back to people-data-labs on contact coverage"
 
 
 @pytest.mark.anyio

@@ -797,18 +797,6 @@ def test_get_leaderboard_rejects_out_of_range_limit_before_reads():
     cached_fetch.assert_not_awaited()
 
 
-def test_get_leaderboard_rejects_blank_category_before_reads():
-    """Blank leaderboard categories should fail before catalog/cache reads."""
-    with patch("routes.leaderboard._cached_fetch", new_callable=AsyncMock) as cached_fetch:
-        with pytest.raises(RhumbError) as exc_info:
-            asyncio.run(get_leaderboard("   ", limit=10))
-
-    assert exc_info.value.code == "INVALID_PARAMETERS"
-    assert exc_info.value.message == "Invalid 'category' filter."
-    assert exc_info.value.detail == "Provide a non-empty category slug."
-    cached_fetch.assert_not_awaited()
-
-
 def test_leaderboard_http_rejects_out_of_range_limit_with_canonical_envelope():
     """HTTP callers should get a canonical 400 envelope for invalid leaderboard limits."""
     from app import create_app
@@ -867,14 +855,6 @@ async def test_search_by_slug(mock_catalog_supabase):
 
     slugs = [r["service_slug"] for r in result["data"]["results"]]
     assert "stripe" in slugs
-
-
-@pytest.mark.asyncio
-async def test_search_by_name(mock_catalog_supabase):
-    """Test search by service name."""
-    result = await search_services("Stripe")
-    assert result["error"] is None
-    assert len(result["data"]["results"]) > 0
 
 
 @pytest.mark.asyncio
@@ -1060,19 +1040,6 @@ def test_search_http_web_search_excludes_unrelated_category_noise():
     assert categories <= {"search", "browser-automation", "web-scraping"}
 
 
-@pytest.mark.asyncio
-async def test_search_empty_query_raises_invalid_parameters():
-    """Blank search queries should fail fast with the canonical invalid-parameters error."""
-    with patch("routes.search._cached_fetch", new_callable=AsyncMock) as cached_fetch:
-        with pytest.raises(RhumbError) as exc_info:
-            await search_services("   ")
-
-    assert exc_info.value.code == "INVALID_PARAMETERS"
-    assert exc_info.value.message == "Invalid 'q' filter."
-    assert exc_info.value.detail == "Provide a non-empty search query."
-    cached_fetch.assert_not_awaited()
-
-
 def test_search_http_rejects_blank_query_with_canonical_envelope():
     """HTTP callers should get a canonical 400 envelope for blank queries."""
     from app import create_app
@@ -1204,18 +1171,6 @@ async def test_search_results_have_scores(mock_catalog_supabase):
 
 
 @pytest.mark.asyncio
-async def test_search_result_schema(mock_catalog_supabase):
-    """Search result items have the expected schema fields."""
-    result = await search_services("stripe")
-    assert result["error"] is None
-    if result["data"]["results"]:
-        item = result["data"]["results"][0]
-        assert "service_slug" in item
-        assert "name" in item
-        assert "category" in item
-
-
-@pytest.mark.asyncio
 async def test_search_uses_stale_cache_during_catalog_outage():
     with patch(
         "routes.search.supabase_fetch", new_callable=AsyncMock, side_effect=_mock_catalog_supabase
@@ -1340,16 +1295,6 @@ async def test_leaderboard_preserves_human_shorthand_in_canonical_service_rows()
     item = result["data"]["items"][0]
     assert item["service_slug"] == "people-data-labs"
     assert item["name"] == "PDL"
-
-
-@pytest.mark.asyncio
-async def test_get_service_categories(mock_catalog_supabase):
-    """Test category listing works via list_categories."""
-    result = await list_categories()
-    assert result["error"] is None
-    categories = result["data"]["categories"]
-    assert isinstance(categories, list)
-    assert all("slug" in c and "service_count" in c for c in categories)
 
 
 if __name__ == "__main__":

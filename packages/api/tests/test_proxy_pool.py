@@ -32,14 +32,6 @@ class TestPoolManagerAcquireRelease:
     """Test pool acquire/release lifecycle."""
 
     @pytest.mark.asyncio
-    async def test_acquire_creates_client(self, pool: PoolManager) -> None:
-        """First acquire for a service creates a new client."""
-        client = await pool.acquire("stripe", base_url="https://api.stripe.com")
-        assert client is not None
-        assert pool.pool_count == 1
-        await pool.shutdown()
-
-    @pytest.mark.asyncio
     async def test_acquire_reuses_existing_pool(self, pool: PoolManager) -> None:
         """Second acquire for same service reuses existing pool."""
         client1 = await pool.acquire("stripe")

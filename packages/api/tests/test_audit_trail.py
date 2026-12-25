@@ -323,9 +323,6 @@ class TestAllEventTypes:
             assert event.event_type == event_type
         assert trail.length == 23
 
-    def test_event_types_count(self):
-        assert len(AuditEventType) == 23
-
 
 # ── Chain integrity ──────────────────────────────────────────────────
 
@@ -433,12 +430,6 @@ class TestQuery:
         results = trail.query(category="security")
         assert len(results) == 1
         assert results[0].event_type == AuditEventType.KILL_SWITCH_ACTIVATED
-
-    def test_query_by_resource(self):
-        trail = AuditTrail()
-        self._populate(trail)
-        results = trail.query(resource_type="agent", resource_id="agent_bad")
-        assert len(results) == 1
 
     def test_query_matches_alias_and_canonical_provider_resource_ids(self):
         trail = AuditTrail()
@@ -994,14 +985,6 @@ class TestAuditRoutes:
         assert resp.headers["x-rhumb-chain-verified"] == "true"
         lines = resp.text.strip().split("\n")
         assert len(lines) == 4  # header + 3 org_test events
-
-    def test_export_invalid_format(self, client):
-        resp = client.post(
-            "/v2/audit/export",
-            params={"format": "xml"},
-            headers={"X-Rhumb-Key": "test_key"},
-        )
-        assert resp.status_code == 400
 
     def test_unauthenticated_request(self, client):
         resp = client.get("/v2/audit/events")

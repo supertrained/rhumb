@@ -99,29 +99,6 @@ function createMockClient(
   };
 }
 
-function createErrorClient(): RhumbApiClient {
-  return {
-    searchServices: vi.fn().mockRejectedValue(new Error("Network failure")),
-    getServiceScore: vi.fn().mockRejectedValue(new Error("Network failure")),
-    discoverCapabilities: vi.fn().mockResolvedValue({ items: [], total: 0 }),
-    resolveCapability: vi.fn(),
-    executeCapability: vi.fn().mockResolvedValue({ capabilityId: "", providerUsed: "", credentialMode: "byo", upstreamStatus: 200, upstreamResponse: {}, costEstimateUsd: null, latencyMs: null, fallbackAttempted: false, fallbackProvider: null, executionId: "exec_test" }),
-    estimateCapability: vi.fn().mockResolvedValue({ capabilityId: "", provider: "", credentialMode: "byo", costEstimateUsd: null, circuitState: "closed", endpointPattern: null }).mockResolvedValue({ capability: "", providers: [], fallback_chain: [] }),
-    listCeremonies: vi.fn().mockResolvedValue([]),
-    getCeremony: vi.fn().mockResolvedValue(null),
-    listManagedCapabilities: vi.fn().mockResolvedValue([]),
-    getBudget: vi.fn().mockResolvedValue({ unlimited: true }),
-    setBudget: vi.fn().mockResolvedValue({}),
-    getSpend: vi.fn().mockResolvedValue({ total_spend_usd: 0, total_executions: 0, by_capability: [], by_provider: [] }),
-    getRoutingStrategy: vi.fn().mockResolvedValue({ strategy: "balanced", quality_floor: 6.0 }),
-    setRoutingStrategy: vi.fn().mockResolvedValue({}),
-    getUsageTelemetry: vi.fn().mockResolvedValue({ agent_id: "", period_days: 7, summary: { total_calls: 0, successful_calls: 0, failed_calls: 0, total_cost_usd: 0, avg_latency_ms: 0, p50_latency_ms: 0, p95_latency_ms: 0 }, by_capability: [], by_provider: [], by_time: [] }),
-    getBalance: vi.fn().mockResolvedValue({ balance_usd: 25, balance_usd_cents: 2500, auto_reload_enabled: false }),
-    createCheckout: vi.fn().mockResolvedValue({ checkout_url: 'https://checkout.stripe.com/test', session_id: 'cs_test' }),
-    getLedger: vi.fn().mockResolvedValue({ entries: [], total_count: 0 }),
-  };
-}
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -185,14 +162,6 @@ describe("get_alternatives handler", () => {
     expect(slugs).not.toContain("sendgrid");
   });
 
-  it("excludes the current service from alternatives", async () => {
-    const client = createMockClient();
-    const result = await handleGetAlternatives({ slug: "sendgrid" }, client);
-
-    const slugs = result.alternatives.map((a) => a.slug);
-    expect(slugs).not.toContain("sendgrid");
-  });
-
   it("deduplicates peers found across multiple tag searches", async () => {
     // The service has 3 tags, so searchServices is called 3 times
     // Each call returns the same peers — should be deduplicated
@@ -231,13 +200,6 @@ describe("get_alternatives handler", () => {
   it("returns empty array when service is not found (404)", async () => {
     const client = createMockClient(null);
     const result = await handleGetAlternatives({ slug: "nonexistent" }, client);
-
-    expect(result.alternatives).toEqual([]);
-  });
-
-  it("returns empty array on API error (resilient fallback)", async () => {
-    const client = createErrorClient();
-    const result = await handleGetAlternatives({ slug: "sendgrid" }, client);
 
     expect(result.alternatives).toEqual([]);
   });

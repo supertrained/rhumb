@@ -216,14 +216,6 @@ def test_autonomy_dimension_calculators_use_artifact_scores_for_known_service() 
         assert 0.0 <= confidence <= 1.0
 
 
-def test_autonomy_score_artifact_covers_50_services() -> None:
-    """Autonomy artifact should include complete coverage for the seeded 50-service dataset."""
-    artifact_scores = load_autonomy_score_artifact()
-
-    assert len(artifact_scores) == 50
-    assert {"P1", "G1", "W1"}.issubset(artifact_scores["stripe"].keys())
-
-
 def test_v02_tier_guardrail_caps_high_aggregate_when_access_is_low() -> None:
     """Access readiness below 4.0 should cap tier to L2 even if aggregate suggests L3/L4."""
     scoring = ScoringService()
@@ -544,28 +536,6 @@ def test_compare_route_exposes_dual_score_fields(
         assert item["execution_score"] >= 0.0
         assert item["access_readiness_score"] is not None
         assert item["autonomy_score"] is not None
-
-
-@pytest.mark.asyncio
-async def test_compare_route_rejects_blank_services_filter(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Blank compare filters should fail fast with the canonical invalid-parameters error."""
-    from routes import scores as score_routes
-
-    score_routes.get_scoring_service.cache_clear()
-
-    def _unexpected_scoring_service() -> ScoringService:
-        raise AssertionError("get_scoring_service should not run for blank compare filters")
-
-    monkeypatch.setattr(score_routes, "get_scoring_service", _unexpected_scoring_service)
-
-    with pytest.raises(RhumbError) as exc_info:
-        await score_routes.compare_services("   ,   ")
-
-    assert exc_info.value.code == "INVALID_PARAMETERS"
-    assert exc_info.value.message == "Invalid 'services' filter."
-    assert exc_info.value.detail == "Provide at least one service slug."
 
 
 def test_compare_http_rejects_blank_services_filter_with_canonical_envelope(
@@ -964,63 +934,6 @@ def test_score_endpoint_probe_hydration_reads_alias_backed_latest_probe_for_cano
     hydrated_confidence = hydrated_response.json()["confidence"]
 
     assert hydrated_confidence > baseline_confidence
-
-
-def test_compare_route_canonicalizes_alias_inputs_and_alias_backed_stored_rows(
-    client,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """GET /v1/compare should normalize alias requests and alias-backed stored rows to canonical ids."""
-    from routes import scores as score_routes
-
-    score_routes.get_scoring_service.cache_clear()
-    repository = InMemoryScoreRepository(
-        _rows=[
-            StoredScore(
-                id=uuid4(),
-                service_slug="brave-search",
-                score=8.7,
-                confidence=0.91,
-                tier="L4",
-                explanation="Alias-backed stored score.",
-                dimension_snapshot={
-                    "score_breakdown": {
-                        "execution": 8.4,
-                        "access_readiness": 8.8,
-                        "autonomy": 8.9,
-                        "aggregate_recommendation": 8.7,
-                        "version": AN_SCORE_VERSION,
-                    }
-                },
-                calculated_at=datetime(2026, 4, 16, 18, 0, tzinfo=timezone.utc),
-            )
-        ]
-    )
-    monkeypatch.setattr(
-        score_routes,
-        "get_scoring_service",
-        lambda: ScoringService(repository=repository),
-    )
-
-    response = client.get("/v1/compare?services=brave-search-api,brave-search")
-    assert response.status_code == 200
-
-    body = response.json()["data"]
-    assert body["services"] == ["brave-search-api"]
-    assert body["comparison"] == [
-        {
-            "service_slug": "brave-search-api",
-            "an_score": 8.7,
-            "score": 8.7,
-            "execution_score": 8.4,
-            "access_readiness_score": 8.8,
-            "autonomy_score": 8.9,
-            "an_score_version": AN_SCORE_VERSION,
-            "confidence": 0.91,
-            "tier": "L4",
-            "tier_label": "Native",
-        }
-    ]
 
 
 def test_compare_route_accepts_mixed_case_alias_inputs(

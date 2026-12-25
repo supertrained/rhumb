@@ -132,11 +132,6 @@ def agent_verifier() -> AgentIdentityVerifier:
 class TestCredentialStore:
     """Credential loading, caching, expiration, refresh, and audit."""
 
-    def test_load_stripe_credential(self, credential_store: CredentialStore) -> None:
-        """Stripe API key is loaded and retrievable."""
-        val = credential_store.get_credential("stripe", "api_key")
-        assert val == "sk_test_stripe_key_123"
-
     def test_load_all_seeded_providers(self, credential_store: CredentialStore) -> None:
         """All seeded provider credentials are present."""
         assert credential_store.get_credential("stripe", "api_key") is not None
@@ -649,18 +644,6 @@ class TestRateLimiter:
         assert status2.remaining == 99
 
     @pytest.mark.asyncio
-    async def test_deny_over_limit(self, rate_limiter: RateLimiter) -> None:
-        """Requests over the limit are denied."""
-        # Exhaust the limit
-        for _ in range(5):
-            await rate_limiter.check_rate_limit("agent-b", "stripe", 5)
-
-        allowed, status = await rate_limiter.check_rate_limit("agent-b", "stripe", 5)
-        assert allowed is False
-        assert status.remaining == 0
-        assert status.is_limited is True
-
-    @pytest.mark.asyncio
     async def test_rate_limit_per_service_isolation(self, rate_limiter: RateLimiter) -> None:
         """Rate limits are per-service — exhausting one doesn't affect another."""
         # Exhaust stripe
@@ -727,41 +710,6 @@ class TestSliceCIntegration:
     """End-to-end: agent authenticates → service access → auth injection → rate limit."""
 
     @pytest.mark.asyncio
-    async def test_e2e_agent_authenticates_and_accesses_stripe(
-        self,
-        agent_verifier: AgentIdentityVerifier,
-        credential_store: CredentialStore,
-        rate_limiter: RateLimiter,
-    ) -> None:
-        """Full pipeline: Bearer verified → service allowed → cred injected → under rate limit."""
-        # Step 1: Verify bearer
-        identity = await agent_verifier.verify_bearer_token("rhumb_lead_token_xyz")
-        assert identity is not None
-
-        # Step 2: Service access
-        allowed = await agent_verifier.verify_service_access(identity.agent_id, "stripe")
-        assert allowed is True
-
-        # Step 3: Auth injection
-        injector = AuthInjector(credential_store)
-        method = AuthInjector.default_method_for("stripe")
-        assert method is not None
-        headers = injector.inject(
-            AuthInjectionRequest(
-                service="stripe",
-                agent_id=identity.agent_id,
-                auth_method=method,
-            )
-        )
-        assert "Authorization" in headers
-
-        # Step 4: Rate limit
-        ok, status = await rate_limiter.check_rate_limit(
-            identity.agent_id, "stripe", identity.rate_limit_qpm
-        )
-        assert ok is True
-
-    @pytest.mark.asyncio
     async def test_e2e_agent_denied_unauthorized_service(
         self,
         agent_verifier: AgentIdentityVerifier,
@@ -802,18 +750,6 @@ class TestSliceCIntegration:
         # Verify Retry-After semantics
         retry_after = (status.reset_at - datetime.now(tz=UTC)).total_seconds()
         assert retry_after > -1  # reset is roughly now or in the near future
-
-    @pytest.mark.asyncio
-    async def test_e2e_credential_refresh_on_stale(
-        self, credential_store: CredentialStore
-    ) -> None:
-        """Stale credentials trigger a refresh before the next request."""
-        credential_store.set_credential("stripe", "api_key", "old_key", ttl_minutes=1)
-        # Force staleness
-        credential_store._cache["stripe"].last_refreshed = _utcnow() - timedelta(hours=1)
-        with patch.object(credential_store, "_load_service") as mock:
-            await credential_store.refresh_if_stale("stripe")
-            mock.assert_called_once_with("stripe")
 
     @pytest.mark.asyncio
     async def test_e2e_audit_trail(

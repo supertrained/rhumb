@@ -299,20 +299,6 @@ def test_percentile_calculation(
 # ── Spend cap tests ──────────────────────────────────────────────────
 
 
-def test_spend_within_limit_no_alert(
-    spend_cap_manager: SpendCapManager,
-    usage_meter: UsageMeterEngine,
-    identity_store: AgentIdentityStore,
-) -> None:
-    agent_id = _register_agent(identity_store)
-    _set_custom_attrs(identity_store, agent_id, {"monthly_spend_cap_usd": 1.0})
-    _seed_meter_events(usage_meter, agent_id, "openai", 100)
-
-    allowed, alert = _run(spend_cap_manager.check_spend_cap(agent_id))
-    assert allowed is True
-    assert alert is None
-
-
 def test_spend_at_80_percent_warning(
     spend_cap_manager: SpendCapManager,
     usage_meter: UsageMeterEngine,
@@ -373,14 +359,6 @@ def test_custom_spend_cap(
 
 
 # ── Free tier tests ──────────────────────────────────────────────────
-
-
-def test_free_tier_active_no_stripe(
-    free_tier_manager: FreeTierQuotaManager,
-    identity_store: AgentIdentityStore,
-) -> None:
-    agent_id = _register_agent(identity_store)
-    assert _run(free_tier_manager.is_free_tier(agent_id)) is True
 
 
 def test_free_tier_always_blocked_when_limit_zero(

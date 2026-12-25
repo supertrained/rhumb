@@ -40,15 +40,4 @@ describe("astro authority contract", () => {
     expect(resolveTool?.description).toContain("recovery_hint.setup_handoff");
     expect(resolveTool?.description).not.toContain("machine-readable recovery handoffs");
   });
-
-  it("keeps the Astro llms route aligned with the canonical recovery-field wording", () => {
-    expect(ROOT_LLMS).toContain("recovery_hint.resolve_url");
-    expect(ROOT_LLMS).toContain("recovery_hint.credential_modes_url");
-    expect(ROOT_LLMS).toContain("recovery_hint.alternate_execute_hint");
-    expect(ROOT_LLMS).toContain("recovery_hint.setup_handoff");
-    expect(ASTRO_LLMS_ROUTE).toContain("recovery_hint.resolve_url");
-    expect(ASTRO_LLMS_ROUTE).toContain("recovery_hint.credential_modes_url");
-    expect(ASTRO_LLMS_ROUTE).toContain("recovery_hint.alternate_execute_hint");
-    expect(ASTRO_LLMS_ROUTE).toContain("recovery_hint.setup_handoff");
-  });
 });

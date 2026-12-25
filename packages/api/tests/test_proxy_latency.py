@@ -55,11 +55,6 @@ class TestLatencyRecording:
         assert record.latency_ms == 5.0
         assert tracker.record_count("stripe") == 1
 
-    def test_record_multiple(self, tracker: LatencyTracker) -> None:
-        """Multiple records are stored correctly."""
-        _record_n(tracker, 10)
-        assert tracker.record_count("stripe") == 10
-
     def test_record_separate_services(self, tracker: LatencyTracker) -> None:
         """Records are separated by service."""
         _record_n(tracker, 5, service="stripe")

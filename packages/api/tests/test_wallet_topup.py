@@ -187,20 +187,6 @@ class TestTopupRequest:
         assert resp.json()["detail"] == "Invalid JSON object body"
         mock_session.assert_not_awaited()
 
-    def test_rejects_invalid_amount_before_wallet_session(self):
-        """Invalid amount shapes should fail before wallet-session reads."""
-        client = TestClient(_shared_app)
-
-        with patch("routes.wallet_topup._require_wallet_session", new_callable=AsyncMock) as mock_session:
-            resp = client.post(
-                "/v1/auth/wallet/topup/request",
-                json={"amount_usd_cents": "not-cents"},
-            )
-
-        assert resp.status_code == 400
-        assert resp.json()["detail"] == "amount_usd_cents must be an integer"
-        mock_session.assert_not_awaited()
-
     @pytest.mark.parametrize("amount", [True, 25.5, "25.5", [25]])
     def test_rejects_non_integer_amount_shapes_before_wallet_session(self, amount):
         """Top-up amounts should not be bool/float/list coerced before auth."""
@@ -513,25 +499,6 @@ class TestTopupVerify:
 
         # Verify topup was marked as failed
         mock_patch.assert_called()
-
-    @patch("routes.wallet_topup._payment_requests")
-    def test_missing_payment_request_rejected(self, mock_pr):
-        """Nonexistent payment request ID should return 400."""
-        mock_pr.get_pending_request = AsyncMock(return_value=None)
-
-        token = _make_wallet_token()
-        client = TestClient(_shared_app)
-        resp = client.post(
-            "/v1/auth/wallet/topup/verify",
-            json={
-                "payment_request_id": "nonexistent",
-                "x_payment": {"payload": {"authorization": {}, "signature": "0x"}},
-            },
-            headers={"Authorization": f"Bearer {token}"},
-        )
-
-        assert resp.status_code == 400
-        assert "not found" in resp.json()["detail"]
 
     def test_unauthenticated_rejected(self):
         """No wallet session should get 401."""

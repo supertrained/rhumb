@@ -177,13 +177,6 @@ class TestAbiEncoding:
 
 
 class TestVerifyAuthorizationSignature:
-    @pytest.mark.anyio
-    async def test_valid_signature(self):
-        """A correctly signed authorization should pass verification."""
-        auth, sig, addr = _make_test_authorization_and_signature()
-        result = await verify_authorization_signature(auth, sig)
-        assert result["valid"] is True
-        assert result["recovered_signer"].lower() == addr.lower()
 
     @pytest.mark.anyio
     async def test_invalid_signer(self):

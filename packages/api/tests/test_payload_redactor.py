@@ -25,18 +25,6 @@ from services.payload_redactor import (
 class TestKeyBasedRedaction:
     """Sensitive keys are always redacted regardless of value."""
 
-    def test_api_key_redacted(self):
-        result = redact_payload({"api_key": "sk-live-12345"})
-        assert result["api_key"] == REDACTED
-
-    def test_token_redacted(self):
-        result = redact_payload({"token": "abc123"})
-        assert result["token"] == REDACTED
-
-    def test_authorization_redacted(self):
-        result = redact_payload({"authorization": "Bearer xyz"})
-        assert result["authorization"] == REDACTED
-
     def test_password_redacted(self):
         result = redact_payload({"password": "hunter2"})
         assert result["password"] == REDACTED

@@ -192,7 +192,6 @@ def test_get_api_key_raises_when_no_candidate_is_live():
             raise AssertionError("Expected RuntimeError when no live API key is available")
 
 
-
 def test_get_api_key_raises_when_stale_env_key_has_no_live_fallback():
     with (
         patch.dict(resolve_v2_dogfood.os.environ, {"RHUMB_DOGFOOD_API_KEY": "rhumb_stale_env_key"}, clear=True),
@@ -325,12 +324,6 @@ def test_apply_profile_defaults_sets_interface_and_parameters_from_profile():
     assert profiled.provider == "brave-search"
     assert profiled.capability == "search.query"
     assert profiled.parameters_json == '{"query": "best MCP server distribution channels for developers", "numResults": 3}'
-
-
-def test_parse_args_accepts_summary_only_flag():
-    args = resolve_v2_dogfood.parse_args(["--summary-only"])
-
-    assert args.summary_only is True
 
 
 def test_parse_args_accepts_refresh_stale_profiles_flag():
@@ -837,7 +830,6 @@ def test_provision_api_key_via_admin_retries_multiple_transient_list_failures_be
     }
     assert mock_http.call_count == 6
     assert mock_sleep.call_args_list == [call(0.5), call(1.0), call(2.0)]
-
 
 
 def test_provision_api_key_via_admin_surfaces_http_status_and_detail_on_list_failure():

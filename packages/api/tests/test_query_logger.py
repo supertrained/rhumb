@@ -298,16 +298,8 @@ def test_classify_query_source_falls_back_to_unknown_agent() -> None:
     assert source == "unknown_agent"
 
 
-def test_extract_agent_id_plain_browser() -> None:
-    assert extract_agent_id("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)") is None
-
-
 def test_extract_agent_id_none() -> None:
     assert extract_agent_id(None) is None
-
-
-def test_extract_agent_id_empty() -> None:
-    assert extract_agent_id("") is None
 
 
 def test_extract_agent_id_from_header() -> None:

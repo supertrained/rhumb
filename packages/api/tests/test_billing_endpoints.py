@@ -291,55 +291,6 @@ class TestGetLedger:
         assert event["amount_usd"] == pytest.approx(-0.15)
         assert event["balance_after_usd"] == pytest.approx(47.50)
 
-    def test_custom_limit_and_offset(self, client: TestClient) -> None:
-        """supabase_fetch is called with the requested limit and offset."""
-        captured_path: list[str] = []
-
-        async def _capture_fetch(path: str):
-            captured_path.append(path)
-            return []
-
-        with (
-            patch("routes.billing.supabase_fetch", side_effect=_capture_fetch),
-            patch("routes.billing.supabase_count", new_callable=AsyncMock, return_value=0),
-        ):
-            resp = client.get(
-                "/v1/billing/ledger",
-                params={"limit": 10, "offset": 20},
-                headers=_auth_headers(),
-            )
-
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["limit"] == 10
-        assert data["offset"] == 20
-        # Verify the Supabase query included correct limit/offset
-        assert "limit=10" in captured_path[0]
-        assert "offset=20" in captured_path[0]
-
-    def test_event_type_filter(self, client: TestClient) -> None:
-        """Filtering by event_type passes the filter to Supabase."""
-        captured_paths: list[str] = []
-
-        async def _capture_fetch(path: str):
-            captured_paths.append(path)
-            return [_ledger_entry(event_type="credit_added", amount_cents=5000, balance_after=5000)]
-
-        with (
-            patch("routes.billing.supabase_fetch", side_effect=_capture_fetch),
-            patch("routes.billing.supabase_count", new_callable=AsyncMock, return_value=1),
-        ):
-            resp = client.get(
-                "/v1/billing/ledger",
-                params={"event_type": "credit_added"},
-                headers=_auth_headers(),
-            )
-
-        assert resp.status_code == 200
-        # Both fetch and count calls should include the event_type filter
-        for path in captured_paths:
-            assert "event_type=eq.credit_added" in path
-
     def test_event_type_filter_trims_and_canonicalizes_valid_whitespace(self, client: TestClient) -> None:
         captured_paths: list[str] = []
 

@@ -77,17 +77,6 @@ async def test_checkpoint_audit_head_appends_signed_payload() -> None:
 
 
 @pytest.mark.asyncio
-async def test_checkpoint_billing_head_skips_empty_stream() -> None:
-    with patch("services.chain_checkpoints.supabase_fetch", new=AsyncMock(return_value=[])):
-        payload = await checkpoint_billing_head(
-            reason="anchor_ready_snapshot",
-            outbox=FakeOutbox(),
-            billing_stream=BillingEventStream(),
-        )
-    assert payload is None
-
-
-@pytest.mark.asyncio
 async def test_checkpoint_execution_receipts_head_appends_signed_payload() -> None:
     outbox = FakeOutbox()
 

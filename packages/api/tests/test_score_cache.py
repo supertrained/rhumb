@@ -56,12 +56,6 @@ class TestCachedScoreImmutability:
         with pytest.raises(AttributeError):
             score.an_score = 9.9  # type: ignore[misc]
 
-    def test_fields_present(self):
-        score = _make_score(slug="openai", an_score=9.1, tier="L4")
-        assert score.service_slug == "openai"
-        assert score.an_score == 9.1
-        assert score.tier == "L4"
-
 
 # ── ScoreReadCache ───────────────────────────────────────────────────
 

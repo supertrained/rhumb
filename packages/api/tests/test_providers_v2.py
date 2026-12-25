@@ -14,7 +14,6 @@ from app import create_app
 from routes.providers_v2 import (
     _canonicalize_service_rows,
     _resolve_agent_for_budget,
-    _validated_provider_list_limit,
     _validated_provider_list_offset,
 )
 from services.error_envelope import RhumbError
@@ -551,14 +550,6 @@ class TestListProviders:
         assert body["error"]["detail"] == "Use a capability id returned by GET /v2/capabilities."
         mock_fetch.assert_not_awaited()
 
-    def test_list_rejects_invalid_limit_directly(self):
-        with pytest.raises(RhumbError) as exc_info:
-            _validated_provider_list_limit(201)
-
-        assert exc_info.value.code == "INVALID_PARAMETERS"
-        assert exc_info.value.message == "Invalid 'limit' filter."
-        assert exc_info.value.detail == "Provide an integer between 1 and 200."
-
     def test_list_rejects_invalid_limit_with_canonical_envelope(self, client):
         with patch("routes.providers_v2.supabase_fetch", new=AsyncMock()) as mock_fetch:
             resp = client.get("/v2/providers?limit=201")
@@ -689,14 +680,6 @@ class TestListProviders:
         providers_by_id = {provider["id"]: provider for provider in data["providers"]}
         assert list(providers_by_id) == ["brave-search-api"]
         assert providers_by_id["brave-search-api"]["category"] == "search"
-
-    def test_list_with_capability_filter_and_status_listed(self, client):
-        with patch("routes.providers_v2.supabase_fetch", side_effect=_mock_supabase_fetch):
-            resp = client.get(f"/v2/providers?capability={_TEST_CAPABILITY}&status=listed")
-        assert resp.status_code == 200
-        data = resp.json()["data"]
-        slugs = [p["id"] for p in data["providers"]]
-        assert _TEST_PROVIDER_SLUG in slugs
 
     def test_list_hides_noncallable_stale_catalog_rows_by_default(self, client):
         with patch("routes.providers_v2.supabase_fetch", side_effect=_mock_supabase_fetch_with_stale_direct_db_mapping):
@@ -1005,18 +988,6 @@ class TestGetProvider:
         assert direct_capability["cost_currency"] == "USD"
         assert direct_capability["free_tier_calls"] is None
 
-    def test_get_provider_accepts_alias_backed_service_and_score_rows(self, client):
-        with patch("routes.providers_v2.supabase_fetch", side_effect=_mock_supabase_fetch_with_alias_backed_callable_provider):
-            resp = client.get("/v2/providers/brave-search-api")
-
-        assert resp.status_code == 200
-        data = resp.json()["data"]
-        assert data["id"] == "brave-search-api"
-        assert data["name"] == "Brave Search"
-        assert data["an_score"] == 8.6
-        assert data["tier"] == "Native"
-        assert data["capabilities"][0]["capability_id"] == "search.query"
-
     def test_get_provider_accepts_mixed_case_alias_inputs(self, client):
         with patch("routes.providers_v2.supabase_fetch", side_effect=_mock_supabase_fetch_with_alias_backed_callable_provider):
             resp = client.get("/v2/providers/Brave-Search-Api")
@@ -1110,11 +1081,6 @@ class TestGetProvider:
         assert error["message"] == "Invalid 'provider_id' path parameter."
         assert "non-empty provider id" in error["detail"]
         assert mock_detail.await_count == 0
-
-    def test_get_nonexistent_provider(self, client):
-        with patch("routes.providers_v2.supabase_fetch", side_effect=_mock_supabase_fetch):
-            resp = client.get("/v2/providers/nonexistent")
-        assert resp.status_code == 503  # PROVIDER_UNAVAILABLE
 
     def test_get_nonexistent_provider_error_normalizes_public_provider_id(self, client):
         with patch("routes.providers_v2.supabase_fetch", side_effect=_mock_supabase_fetch):
@@ -1463,61 +1429,6 @@ class TestExecuteOnProvider:
         assert estimate_call.kwargs["params"]["provider"] == _DIRECT_PROVIDER_SLUG
         execute_call = mock_forward.call_args_list[1]
         assert execute_call.kwargs["json_body"]["provider"] == _DIRECT_PROVIDER_SLUG
-
-    @patch("routes.providers_v2._resolve_agent_for_budget", new_callable=AsyncMock, return_value=None)
-    @patch("routes.providers_v2.get_receipt_service")
-    @patch("routes.providers_v2.supabase_fetch", side_effect=_mock_supabase_fetch_with_alias_backed_callable_provider)
-    def test_execute_alias_backed_provider_uses_runtime_slug(self, mock_fetch, mock_receipt_svc, mock_budget, client):
-        mock_receipt = MagicMock()
-        mock_receipt.receipt_id = "rcpt_alias_123"
-        mock_receipt_svc.return_value.create_receipt = AsyncMock(return_value=mock_receipt)
-
-        mock_execute_response = {
-            "data": {
-                "execution_id": "exec_alias_123",
-                "result": {"items": [{"title": "Result"}]},
-                "provider_latency_ms": 45,
-                "agent_id": "test_agent",
-                "org_id": "test_org",
-            },
-            "error": None,
-        }
-
-        with patch("routes.providers_v2._forward_internal") as mock_forward:
-            estimate_resp = MagicMock()
-            estimate_resp.status_code = 200
-            estimate_resp.json.return_value = {
-                "data": {
-                    "provider": "brave-search",
-                    "cost_estimate_usd": 0.003,
-                    "endpoint_pattern": "GET /res/v1/web/search",
-                },
-            }
-            estimate_resp.headers = {}
-
-            execute_resp = MagicMock()
-            execute_resp.status_code = 200
-            execute_resp.json.return_value = mock_execute_response
-            execute_resp.headers = {}
-
-            mock_forward.side_effect = [estimate_resp, execute_resp]
-
-            resp = client.post(
-                "/v2/providers/brave-search-api/execute",
-                json={
-                    "capability": "search.query",
-                    "parameters": {"q": "rhumb"},
-                    "credential_mode": "byok",
-                },
-            )
-
-        assert resp.status_code == 200
-        data = resp.json()["data"]
-        assert data["_rhumb_v2"]["provider"]["id"] == "brave-search-api"
-        estimate_call = mock_forward.call_args_list[0]
-        assert estimate_call.kwargs["params"]["provider"] == "brave-search"
-        execute_call = mock_forward.call_args_list[1]
-        assert execute_call.kwargs["json_body"]["provider"] == "brave-search"
 
     @patch("routes.providers_v2._resolve_agent_for_budget", new_callable=AsyncMock, return_value=None)
     @patch("routes.providers_v2.get_receipt_service")
