@@ -165,6 +165,7 @@ class TestDeductionFlow:
             patch("routes.capability_execute._credit_deduction") as mock_credit,
             patch("routes.capability_execute.check_and_trigger_auto_reload", new_callable=AsyncMock, return_value=None),
             patch("routes.capability_execute.supabase_fetch", new_callable=AsyncMock) as mock_fetch,
+            patch("services.rhumb_managed.supabase_fetch", new_callable=AsyncMock, return_value=[]),
             patch("routes.capability_execute.supabase_insert", new_callable=AsyncMock, return_value=True),
             patch(
                 "routes.capability_execute._inject_auth_request_parts",
@@ -459,6 +460,7 @@ class TestAutoReloadTrigger:
             patch("routes.capability_execute._credit_deduction") as mock_credit,
             patch("routes.capability_execute.check_and_trigger_auto_reload", new_callable=AsyncMock) as mock_reload,
             patch("routes.capability_execute.supabase_fetch", new_callable=AsyncMock) as mock_fetch,
+            patch("services.rhumb_managed.supabase_fetch", new_callable=AsyncMock, return_value=[]),
             patch("routes.capability_execute.supabase_insert", new_callable=AsyncMock, return_value=True),
             patch(
                 "routes.capability_execute._inject_auth_request_parts",

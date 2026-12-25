@@ -41,7 +41,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("RHUMB_ADMIN_SECRET", ADMIN_SECRET)
     from config import settings as _settings
 
-    _settings.rhumb_admin_secret = ADMIN_SECRET
+    monkeypatch.setattr(_settings, "rhumb_admin_secret", ADMIN_SECRET)
     app = create_app()
     return TestClient(app)
 

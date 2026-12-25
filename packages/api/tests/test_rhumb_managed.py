@@ -696,7 +696,9 @@ async def test_execute_byo_still_requires_method_path(app):
             )
 
     assert resp.status_code == 400
-    assert "method and path" in resp.json()["detail"].lower()
+    error = resp.json()["error"]
+    assert error["code"] == "INVALID_PARAMETERS"
+    assert "method and path" in error["message"].lower()
 
 
 @pytest.mark.anyio

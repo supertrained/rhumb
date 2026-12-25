@@ -616,7 +616,8 @@ async def test_execute_upstream_failure_canonicalizes_alias_text_in_durable_bill
         "interface": "rest",
         "upstream_status": 502,
         "billing_status": "refunded",
-        "latency_ms": 0.1,
+        # measured wall-clock time: must match what the caller was told
+        "latency_ms": data["latency_ms"],
         "error": "brave-search-api failed before people-data-labs fallback",
     }
 
@@ -719,6 +720,7 @@ async def test_execute_upstream_failure_canonicalizes_same_provider_alias_text_i
         "interface": "rest",
         "upstream_status": 502,
         "billing_status": "refunded",
-        "latency_ms": 0.1,
+        # measured wall-clock time: must match what the caller was told
+        "latency_ms": data["latency_ms"],
         "error": "brave-search-api failed before people-data-labs fallback",
     }

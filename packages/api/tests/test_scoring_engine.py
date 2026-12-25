@@ -1100,3 +1100,20 @@ def test_score_endpoint_rejects_non_object_payload_before_score_reads(
     assert payload["error"]["code"] == "INVALID_PARAMETERS"
     assert payload["error"]["message"] == "Invalid score payload."
     assert "JSON object" in payload["error"]["detail"]
+
+
+@pytest.mark.parametrize("path", ["/v1/score", "/v1/evaluate"])
+def test_scoring_write_routes_reject_wrong_admin_key(path: str) -> None:
+    """Scoring writes are admin-only: a wrong key is rejected."""
+    from fastapi.testclient import TestClient
+
+    from app import app
+
+    response = TestClient(app).post(
+        path,
+        json={},
+        headers={"X-Rhumb-Admin-Key": "wrong-admin-key"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or missing admin key."

@@ -184,9 +184,21 @@ class TestVerifyAuthorizationSignature:
         auth, sig, _ = _make_test_authorization_and_signature()
         # Change the 'from' to a different address
         auth["from"] = "0x0000000000000000000000000000000000000001"
-        result = await verify_authorization_signature(auth, sig)
+        # A mismatch triggers an eth_getCode lookup for a contract wallet;
+        # answer it locally with "no code" so the signer is a plain address.
+        with (
+            patch.dict("services.x402_local_settlement._CONTRACT_CODE_CACHE", clear=True),
+            patch(
+                "services.x402_local_settlement._rpc_call",
+                new_callable=AsyncMock,
+                return_value="0x",
+            ) as rpc_call,
+        ):
+            result = await verify_authorization_signature(auth, sig)
         assert result["valid"] is False
         assert "mismatch" in result["error"].lower()
+        rpc_call.assert_awaited_once()
+        assert rpc_call.await_args.args[0] == "eth_getCode"
 
     @pytest.mark.anyio
     async def test_expired_authorization(self):

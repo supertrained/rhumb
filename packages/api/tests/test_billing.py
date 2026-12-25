@@ -168,7 +168,7 @@ def admin_client(
     monkeypatch.setenv("RHUMB_ADMIN_SECRET", "test-admin-secret")
     # Reload settings so the env var is picked up
     from config import settings as _settings
-    _settings.rhumb_admin_secret = "test-admin-secret"
+    monkeypatch.setattr(_settings, "rhumb_admin_secret", "test-admin-secret")
     set_test_billing_stores(usage_meter, billing_aggregator, stripe_manager)
     app = create_app()
     client = TestClient(app)

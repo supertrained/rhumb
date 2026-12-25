@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from starlette.requests import Request
 
 from app import create_app
+from routes import providers_v2
 from routes.providers_v2 import (
     _canonicalize_service_rows,
     _resolve_agent_for_budget,
@@ -682,7 +683,12 @@ class TestListProviders:
         assert providers_by_id["brave-search-api"]["category"] == "search"
 
     def test_list_hides_noncallable_stale_catalog_rows_by_default(self, client):
-        with patch("routes.providers_v2.supabase_fetch", side_effect=_mock_supabase_fetch_with_stale_direct_db_mapping):
+        with (
+            patch.dict("routes.providers_v2.SERVICE_REGISTRY"),
+            patch("routes.providers_v2.supabase_fetch", side_effect=_mock_supabase_fetch_with_stale_direct_db_mapping),
+        ):
+            # resend stands in for a catalog row with no runtime proxy entry
+            providers_v2.SERVICE_REGISTRY.pop("resend", None)
             resp = client.get("/v2/providers")
 
         assert resp.status_code == 200
@@ -692,7 +698,12 @@ class TestListProviders:
         assert "resend" not in slugs
 
     def test_list_with_status_listed_keeps_noncallable_catalog_rows(self, client):
-        with patch("routes.providers_v2.supabase_fetch", side_effect=_mock_supabase_fetch_with_stale_direct_db_mapping):
+        with (
+            patch.dict("routes.providers_v2.SERVICE_REGISTRY"),
+            patch("routes.providers_v2.supabase_fetch", side_effect=_mock_supabase_fetch_with_stale_direct_db_mapping),
+        ):
+            # resend stands in for a catalog row with no runtime proxy entry
+            providers_v2.SERVICE_REGISTRY.pop("resend", None)
             resp = client.get("/v2/providers?status=listed")
 
         assert resp.status_code == 200

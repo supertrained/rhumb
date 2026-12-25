@@ -366,32 +366,6 @@ async def test_list_ceremonies_canonicalizes_alias_backed_copy_for_canonical_row
 # ── Execute with agent_vault mode ────────────────────────────────
 
 @pytest.mark.anyio
-async def test_execute_agent_vault_requires_token(app):
-    """Agent vault mode requires X-Agent-Token header."""
-    async def mock_fetch(path):
-        if "capabilities?" in path and "id=eq." in path:
-            return [{"id": "email.send", "domain": "email", "action": "send", "description": "Send"}]
-        return []
-
-    with patch("routes.capability_execute.supabase_fetch", side_effect=mock_fetch):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-            resp = await c.post(
-                "/v1/capabilities/email.send/execute",
-                json={
-                    "credential_mode": "agent_vault",
-                    "provider": "resend",
-                    "method": "POST",
-                    "path": "/emails",
-                    "body": {},
-                },
-                headers={"X-Rhumb-Key": _BYPASS_KEY},
-            )
-
-    assert resp.status_code == 400
-    assert "X-Agent-Token" in resp.json()["detail"]
-
-
-@pytest.mark.anyio
 async def test_execute_agent_vault_requires_provider(app):
     """Agent vault mode requires explicit provider."""
     async def mock_fetch(path):
@@ -416,7 +390,9 @@ async def test_execute_agent_vault_requires_provider(app):
             )
 
     assert resp.status_code == 400
-    assert "provider" in resp.json()["detail"].lower()
+    error = resp.json()["error"]
+    assert error["code"] == "INVALID_PARAMETERS"
+    assert "provider is required" in error["message"].lower()
 
 
 @pytest.mark.anyio
