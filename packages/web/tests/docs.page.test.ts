@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { PUBLIC_TRUTH } from "../lib/public-truth";
 
 const failureModesSource = readFileSync(
   new URL("../../astro-web/src/pages/docs/failure-modes.astro", import.meta.url),
@@ -45,7 +46,7 @@ describe("docs page", () => {
     expect(html).toContain("Inspect live credential-mode readiness, globally or for a specific Capability.");
     expect(html).toContain("rhumb_list_recipes");
     expect(html).toContain("get_receipt");
-    expect(html).toContain("92 scored categories");
+    expect(html).toContain(`${PUBLIC_TRUTH.categoriesLabel} scored categories`);
     expect(html).toContain("the ranked leaderboard hub currently covers 11 categories");
     expect(html).toContain("Execution requires a live rail");
     expect(html).toContain("governed API key, wallet-prefund, or x402 per-call rails");

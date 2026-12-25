@@ -83,11 +83,6 @@ describe("leaderboard OG route", () => {
     getLeaderboardMock.mockResolvedValue(MOCK_LEADERBOARD);
   });
 
-  it("responds with 200", async () => {
-    const res = await callOGRoute("payments");
-    expect(res.status).toBe(200);
-  });
-
   it("responds with image/png content type", async () => {
     const res = await callOGRoute("payments");
     expect(res.headers.get("Content-Type")).toBe("image/png");

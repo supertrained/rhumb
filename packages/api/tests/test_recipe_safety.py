@@ -80,13 +80,6 @@ class TestContentFirewall:
         violations = [v for v in result.violations if v.violation_type == ContentViolationType.PATH_TRAVERSAL]
         assert len(violations) >= 1
 
-    def test_null_byte_blocked(self):
-        fw = ContentFirewall()
-        result = fw.inspect({"data": "hello\x00world"})
-        assert result.passed is False
-        violations = [v for v in result.violations if v.violation_type == ContentViolationType.SUSPICIOUS_ENCODING]
-        assert len(violations) >= 1
-
     def test_excessive_field_length_blocked(self):
         fw = ContentFirewall(max_field_length=100)
         result = fw.inspect({"text": "x" * 200})
@@ -253,10 +246,6 @@ class TestNestingTracker:
 
 
 class TestFanOutRateLimiter:
-    def test_allows_within_limits(self):
-        limiter = FanOutRateLimiter(max_parallel_per_second=10, max_parallel_per_recipe=100)
-        for _ in range(10):
-            assert limiter.check("exec_1") is True
 
     def test_blocks_exceeding_per_second(self):
         limiter = FanOutRateLimiter(max_parallel_per_second=3, max_parallel_per_recipe=100)

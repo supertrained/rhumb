@@ -44,6 +44,7 @@ class PoolManager:
 
     DEFAULT_TIMEOUT: float = 10.0
     KEEPALIVE_EXPIRY: float = 30.0
+    SHUTDOWN_DRAIN_SECONDS: float = 5.0
     MAX_KEEPALIVE_CONNECTIONS: int = 10
     MAX_CONNECTIONS: int = 40
 
@@ -179,12 +180,12 @@ class PoolManager:
         """Gracefully shut down all provider clients.
 
         Marks manager as shutting down, waits for active connections to drain
-        (up to 5s), then closes all clients.
+        (up to SHUTDOWN_DRAIN_SECONDS), then closes all clients.
         """
         self._shutting_down = True
 
-        # Wait for active connections to drain (up to 5s)
-        deadline = time.monotonic() + 5.0
+        # Wait for active connections to drain
+        deadline = time.monotonic() + self.SHUTDOWN_DRAIN_SECONDS
         while time.monotonic() < deadline:
             total_active = sum(
                 metrics.active_connections for metrics in self._agent_metrics.values()

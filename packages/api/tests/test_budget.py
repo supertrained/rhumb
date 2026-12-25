@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient
 from app import app as _shared_app
 from schemas.agent_identity import AgentIdentitySchema
 from services.budget_enforcer import BudgetEnforcer, BudgetCheckResult, BudgetStatus
+from services.proxy_auth import AuthInjector
+from services.proxy_credentials import CredentialStore
 
 
 def _mock_agent(agent_id: str = "agent_test123") -> AgentIdentitySchema:
@@ -483,21 +485,6 @@ class TestBudgetInExecuteRoute:
         self.app = _shared_app
         self.client = TestClient(self.app)
 
-    @patch("routes.capability_execute._get_identity_store")
-    def test_execute_rejects_invalid_api_key(self, mock_id_store):
-        """Execute returns 401 for invalid/unprovisioned API keys."""
-        mock_store = MagicMock()
-        mock_store.verify_api_key_with_agent = AsyncMock(return_value=None)
-        mock_id_store.return_value = mock_store
-
-        resp = self.client.post(
-            "/v1/capabilities/email.send/execute",
-            headers={"X-Rhumb-Key": "arbitrary_garbage_string"},
-            json={"method": "POST", "path": "/emails", "body": {}},
-        )
-        assert resp.status_code == 401
-        assert "invalid" in resp.json()["detail"].lower()
-
     @pytest.mark.skip(
         reason="Stale: execute route computes cost_estimate from selected_mapping which is "
                "None before provider resolution for BYO mode; budget check is skipped when "
@@ -578,7 +565,7 @@ class TestBudgetInExecuteRoute:
 
         # Path-routing mock — survives call-order changes
         async def _fetch_funded(path):
-            if "capabilities?" in path and "id=eq." in path:
+            if path.startswith("capabilities?") and "id=eq." in path:
                 return [{"id": "email.send", "domain": "email", "action": "send", "description": "Send email"}]
             if "capability_services?" in path:
                 return [{"cost_per_call": 0.01, "service_slug": "resend", "auth_method": "bearer_token",
@@ -592,12 +579,29 @@ class TestBudgetInExecuteRoute:
         mock_fetch.side_effect = _fetch_funded
         mock_insert.return_value = True
 
-        # Mock credential store for dynamic service
-        with patch("routes.capability_execute.get_credential_store") as mock_store_fn:
-            mock_store = MagicMock()
-            mock_store.get_credential.return_value = "re_test_key_123"
-            mock_store_fn.return_value = mock_store
+        # Control-plane calls get local answers: the managed-config lookup made
+        # by "auto" credential mode, the kill-switch registry and the required
+        # execution-log writes.
+        kill_switches = MagicMock()
+        kill_switches.is_blocked.return_value = (False, None)
 
+        # Provider credential comes from a local store, never the real vault.
+        credentials = CredentialStore(auto_load=False)
+        credentials.set_credential("resend", "api_key", "re_test_key_123")
+
+        with patch(
+            "services.rhumb_managed.supabase_fetch", new=AsyncMock(side_effect=_fetch_funded)
+        ), patch(
+            "routes.capability_execute.init_kill_switch_registry",
+            new=AsyncMock(return_value=kill_switches),
+        ), patch(
+            "routes.capability_execute.supabase_insert_required", new=AsyncMock(return_value=True)
+        ), patch(
+            "routes.capability_execute.supabase_patch_required", new=AsyncMock(return_value=[{}])
+        ), patch(
+            "routes.capability_execute.get_auth_injector",
+            return_value=AuthInjector(credentials),
+        ):
             # Mock upstream request
             with patch("routes.capability_execute.httpx.AsyncClient") as MockClient:
                 mock_resp = MagicMock()

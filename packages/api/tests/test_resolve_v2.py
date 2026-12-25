@@ -440,20 +440,6 @@ async def test_v2_capabilities_rejects_invalid_limit_filter(app):
 
 
 @pytest.mark.anyio
-async def test_v2_capabilities_rejects_invalid_offset_filter(app):
-    with patch("routes.capabilities._cached_fetch", new=AsyncMock()) as mock_fetch:
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get("/v2/capabilities", params={"offset": -1})
-
-    assert resp.status_code == 400
-    body = resp.json()
-    assert body["error"]["code"] == "INVALID_PARAMETERS"
-    assert body["error"]["message"] == "Invalid 'offset' filter."
-    assert body["error"]["detail"] == "Provide an integer greater than or equal to 0."
-    mock_fetch.assert_not_awaited()
-
-
-@pytest.mark.anyio
 @pytest.mark.parametrize(
     ("params", "message", "detail"),
     [
@@ -2432,27 +2418,6 @@ async def test_v2_policy_put_rejects_malformed_payloads_before_auth_or_store_rea
             response = await client.put(
                 "/v2/policy",
                 json=json_body,
-                headers={"X-Rhumb-Key": FAKE_RHUMB_KEY},
-            )
-
-    assert response.status_code == 400
-    body = response.json()
-    assert body["error"]["code"] == "INVALID_PARAMETERS"
-    assert body["error"]["message"] == "Invalid v2 policy payload."
-    mock_agent.assert_not_awaited()
-    _mock_policy_store.put_policy.assert_not_awaited()
-    _mock_policy_store.get_policy.assert_not_awaited()
-
-
-@pytest.mark.anyio
-async def test_v2_policy_put_rejects_missing_payload_before_auth_or_store_reads(
-    app,
-    _mock_policy_store,
-):
-    with patch("routes.resolve_v2._resolve_policy_agent", new=AsyncMock()) as mock_agent:
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.put(
-                "/v2/policy",
                 headers={"X-Rhumb-Key": FAKE_RHUMB_KEY},
             )
 

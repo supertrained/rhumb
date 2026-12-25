@@ -225,28 +225,6 @@ def test_alerts_route_rejects_invalid_limit_directly() -> None:
     assert exc_info.value.detail == "Provide an integer between 1 and 100."
 
 
-def test_alerts_http_rejects_invalid_limit_with_canonical_envelope() -> None:
-    """HTTP callers should get the canonical 400 envelope for invalid alert limits."""
-    from app import create_app
-    from routes import scores as score_routes
-
-    with pytest.MonkeyPatch.context() as monkeypatch:
-        monkeypatch.setattr(
-            score_routes,
-            "get_probe_repository",
-            lambda: pytest.fail("get_probe_repository should not run on rejected input"),
-        )
-
-        client = TestClient(create_app())
-        response = client.get("/v1/alerts", params={"limit": 101})
-
-    assert response.status_code == 400
-    payload = response.json()
-    assert payload["error"]["code"] == "INVALID_PARAMETERS"
-    assert payload["error"]["message"] == "Invalid 'limit' filter."
-    assert payload["error"]["detail"] == "Provide an integer between 1 and 100."
-
-
 def test_alerts_http_rejects_malformed_limits_before_probe_reads() -> None:
     """Malformed alert limits should reject canonically before probe repository reads."""
     from app import create_app

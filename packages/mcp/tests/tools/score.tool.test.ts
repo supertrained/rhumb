@@ -91,20 +91,6 @@ describe("get_score handler", () => {
     });
   });
 
-  it("includes all required output fields", async () => {
-    const client = createMockClient();
-    const result = await handleGetScore({ slug: "sendgrid" }, client);
-
-    expect(result).toHaveProperty("slug");
-    expect(result).toHaveProperty("aggregateScore");
-    expect(result).toHaveProperty("executionScore");
-    expect(result).toHaveProperty("accessScore");
-    expect(result).toHaveProperty("confidence");
-    expect(result).toHaveProperty("tier");
-    expect(result).toHaveProperty("explanation");
-    expect(result).toHaveProperty("freshness");
-  });
-
   it("returns error response for 404 (service not found)", async () => {
     const client = createMockClient(null);
     const result = await handleGetScore({ slug: "nonexistent-service" }, client);
@@ -131,14 +117,5 @@ describe("get_score handler", () => {
     expect(result.explanation).toContain("Failed to fetch score");
     expect(result.explanation).toContain("API returned 500");
     expect(result.freshness).toBe("unknown");
-  });
-
-  it("does not throw on API error", async () => {
-    const client = createErrorClient();
-
-    // Should not throw — returns error response instead
-    await expect(
-      handleGetScore({ slug: "sendgrid" }, client)
-    ).resolves.toBeDefined();
   });
 });

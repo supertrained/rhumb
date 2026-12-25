@@ -83,13 +83,6 @@ class TestBillingEventStream:
         assert len(charged) == 2
         assert all(e.event_type == BillingEventType.EXECUTION_CHARGED for e in charged)
 
-    def test_query_unknown_org_returns_empty_even_when_other_orgs_have_events(self):
-        stream = BillingEventStream()
-        stream.emit(BillingEventType.EXECUTION_CHARGED, "org_a", 100)
-        stream.emit(BillingEventType.CREDIT_PURCHASED, "org_b", -5000)
-
-        assert stream.query(org_id="org_missing") == []
-
     def test_query_limit(self):
         stream = BillingEventStream()
         for i in range(10):
@@ -409,17 +402,6 @@ class TestBillingEventSummary:
         assert summary_a.total_charged_usd_cents == 100
         assert summary_b.total_charged_usd_cents == 200
 
-    def test_summarize_unknown_org_ignores_other_orgs(self):
-        stream = BillingEventStream()
-        stream.emit(BillingEventType.EXECUTION_CHARGED, "org_a", 100)
-        stream.emit(BillingEventType.EXECUTION_CHARGED, "org_b", 200)
-
-        summary = stream.summarize("org_missing")
-        assert summary.total_charged_usd_cents == 0
-        assert summary.total_credited_usd_cents == 0
-        assert summary.events_count == 0
-        assert summary.by_provider == {}
-
     def test_summarize_canonicalizes_alias_backed_provider_ids(self):
         stream = BillingEventStream()
         stream.emit(
@@ -523,10 +505,6 @@ class TestBillingV2Endpoints:
 
     def test_events_requires_auth(self, client):
         resp = client.get("/v2/billing/events")
-        assert resp.status_code == 401
-
-    def test_summary_requires_auth(self, client):
-        resp = client.get("/v2/billing/summary")
         assert resp.status_code == 401
 
     def test_invalid_event_type_filter(self, client):

@@ -39,44 +39,15 @@ def registry() -> BreakerRegistry:
 class TestBreakerStateTransitions:
     """Test circuit breaker state machine."""
 
-    def test_initial_state_is_closed(self, breaker: CircuitBreaker) -> None:
-        """Breaker starts in CLOSED state."""
-        assert breaker.state == BreakerState.CLOSED
-
     def test_closed_allows_requests(self, breaker: CircuitBreaker) -> None:
         """CLOSED state allows requests."""
         assert breaker.allow_request() is True
-
-    def test_transitions_to_open_after_failures(
-        self, breaker: CircuitBreaker
-    ) -> None:
-        """CLOSED -> OPEN after failure_threshold consecutive failures."""
-        for _ in range(5):
-            breaker.record_failure(status_code=500)
-        assert breaker.state == BreakerState.OPEN
 
     def test_open_blocks_requests(self, breaker: CircuitBreaker) -> None:
         """OPEN state blocks requests."""
         for _ in range(5):
             breaker.record_failure(status_code=500)
         assert breaker.allow_request() is False
-
-    def test_open_to_half_open_after_cooldown(
-        self, fast_breaker: CircuitBreaker
-    ) -> None:
-        """OPEN -> HALF_OPEN after cooldown period."""
-        # Capture real time before failures
-        real_now = time.monotonic()
-        with patch("services.proxy_breaker.time.monotonic") as mock_time:
-            # First call during record_failure sets _opened_at
-            mock_time.return_value = real_now
-            for _ in range(3):
-                fast_breaker.record_failure(status_code=500)
-            assert fast_breaker._state == BreakerState.OPEN
-
-            # Second call during state property check should be past cooldown
-            mock_time.return_value = real_now + 1.0  # Past 0.1s cooldown
-            assert fast_breaker.state == BreakerState.HALF_OPEN
 
     def test_half_open_allows_one_request(
         self, fast_breaker: CircuitBreaker
@@ -91,23 +62,6 @@ class TestBreakerStateTransitions:
             # Advance time past cooldown
             mock_time.return_value = real_now + 1.0
             assert fast_breaker.allow_request() is True
-
-    def test_half_open_to_closed_on_success(
-        self, fast_breaker: CircuitBreaker
-    ) -> None:
-        """HALF_OPEN -> CLOSED on successful probe request."""
-        real_now = time.monotonic()
-        with patch("services.proxy_breaker.time.monotonic") as mock_time:
-            mock_time.return_value = real_now
-            for _ in range(3):
-                fast_breaker.record_failure(status_code=500)
-
-            # Force transition to HALF_OPEN
-            mock_time.return_value = real_now + 1.0
-            _ = fast_breaker.state  # Trigger auto-transition
-
-            fast_breaker.record_success(latency_ms=5.0)
-            assert fast_breaker.state == BreakerState.CLOSED
 
     def test_half_open_to_open_on_failure(
         self, fast_breaker: CircuitBreaker

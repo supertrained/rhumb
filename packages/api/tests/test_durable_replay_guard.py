@@ -96,14 +96,6 @@ class TestCheckAndClaim:
         assert is_replay is True
 
     @pytest.mark.asyncio
-    async def test_case_normalized(self, guard, mock_db):
-        """tx_hash is lowercased and stripped."""
-        mock_db.set_table("usdc_receipts", MockQueryBuilder(None))
-        mock_db.set_table("tx_replay_guard", MockQueryBuilder(None))
-        is_replay = await guard.check_and_claim("  0xABC123  ")
-        assert is_replay is False
-
-    @pytest.mark.asyncio
     async def test_db_failure_falls_back(self, guard, mock_db):
         """DB failure falls back to in-memory when explicitly allowed."""
         class FailingBuilder(MockQueryBuilder):

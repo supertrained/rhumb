@@ -316,6 +316,7 @@ async def test_execute_route_logs_billing_cents_with_markup():
         patch("routes.capability_execute._budget_enforcer") as mock_budget,
         patch("routes.capability_execute._credit_deduction") as mock_credit,
         patch("routes.capability_execute.supabase_fetch", new_callable=AsyncMock, side_effect=_mock_fetch),
+        patch("services.rhumb_managed.supabase_fetch", new_callable=AsyncMock, side_effect=_mock_fetch),
         patch(
             "routes.capability_execute.supabase_insert_required",
             new_callable=AsyncMock,

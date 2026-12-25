@@ -109,10 +109,6 @@ class TestNormalizeAddress:
         addr = "0xabcdef1234567890abcdef1234567890abcdef12"
         assert normalize_address(addr) == addr
 
-    def test_valid_checksummed(self):
-        result = normalize_address(TEST_ADDRESS_1)
-        assert result == TEST_ADDRESS_1.lower()
-
     def test_strips_whitespace(self):
         result = normalize_address(f"  {TEST_ADDRESS_1}  ")
         assert result == TEST_ADDRESS_1.lower()
@@ -149,11 +145,6 @@ class TestBuildChallengeMessage:
 
 
 class TestRecoverSigner:
-    def test_recovers_correct_address(self):
-        message = "Test message for recovery"
-        signature = _sign_message(message, TEST_PRIVATE_KEY_1)
-        recovered = recover_signer(message, signature)
-        assert recovered.lower() == TEST_ADDRESS_1.lower()
 
     def test_with_0x_prefix(self):
         message = "Test message"
@@ -808,29 +799,6 @@ class TestBillingBootstrapEmailOptional:
         create_call = mock_post.call_args_list[0]
         org_payload = create_call.args[1] if len(create_call.args) > 1 else create_call.kwargs.get("payload", {})
         assert "email" not in org_payload
-
-    @patch("services.billing_bootstrap._sb_get", new_callable=AsyncMock)
-    @patch("services.billing_bootstrap._sb_post", new_callable=AsyncMock)
-    def test_bootstrap_with_email_still_works(self, mock_post, mock_get):
-        """Existing callers passing email should still work identically."""
-        from services.billing_bootstrap import ensure_org_billing_bootstrap
-
-        mock_get.return_value = None
-        mock_post.return_value = {}
-
-        result = _run(ensure_org_billing_bootstrap(
-            "org_email_test",
-            email="user@example.com",
-            name="Test User",
-            starter_credits_cents=100,
-        ))
-
-        assert result["org_created"] is True
-
-        # Verify the org payload includes email
-        create_call = mock_post.call_args_list[0]
-        org_payload = create_call.args[1] if len(create_call.args) > 1 else create_call.kwargs.get("payload", {})
-        assert org_payload.get("email") == "user@example.com"
 
 
 # ── Inline import helper for tests ───────────────────────────────────

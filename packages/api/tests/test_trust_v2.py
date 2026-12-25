@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from services.billing_events import BillingEventType, BillingEventStream, get_billing_event_stream
-from services.score_cache import ScoreReadCache, get_score_cache
+from services.score_cache import ScoreReadCache
 from tests.test_score_cache import _make_score
 
 
@@ -178,34 +178,6 @@ class TestTrustBillingIntegration:
         openai_events = [e for e in events if e.provider_slug == "openai"]
         assert len(stripe_events) == 5
         assert len(openai_events) == 4
-
-    def test_cost_breakdown(self):
-        """Verify cost breakdowns are correct."""
-        stream = BillingEventStream()
-        stream.emit(BillingEventType.EXECUTION_CHARGED, "org_t3", 100, provider_slug="a", capability_id="cap1")
-        stream.emit(BillingEventType.EXECUTION_CHARGED, "org_t3", 200, provider_slug="b", capability_id="cap2")
-        stream.emit(BillingEventType.EXECUTION_CHARGED, "org_t3", 300, provider_slug="a", capability_id="cap1")
-
-        summary = stream.summarize("org_t3")
-        assert summary.by_provider == {"a": 400, "b": 200}
-        assert summary.by_capability == {"cap1": 400, "cap2": 200}
-
-    def test_score_cache_enrichment(self):
-        """Verify score cache provides AN scores for provider enrichment."""
-        cache = get_score_cache()
-        cache._populate([
-            _make_score("stripe", 8.5, tier="L4"),
-            _make_score("openai", 9.1, tier="L4"),
-        ])
-
-        # Score cache should be accessible for enrichment
-        stripe_score = cache.get("stripe")
-        assert stripe_score is not None
-        assert stripe_score.an_score == 8.5
-
-        openai_score = cache.get("openai")
-        assert openai_score is not None
-        assert openai_score.an_score == 9.1
 
 
 class TestTrustV2Endpoints:

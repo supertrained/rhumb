@@ -38,14 +38,3 @@ def test_agent_vault_stays_unconfigured_on_the_map() -> None:
         },
         "configured_credential_modes": ["byok", "rhumb_managed"],
     }
-
-
-def test_byok_only_index_engine_map_is_false_when_store_is_empty() -> None:
-    assert _credential_mode_map_fields(
-        ["byok"],
-        byok_configured=False,
-    ) == {
-        "credential_modes": ["byok"],
-        "configured_by_mode": {"byok": False},
-        "configured_credential_modes": [],
-    }

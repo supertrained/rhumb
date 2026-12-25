@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import app
+from routes import leaderboard as leaderboard_routes
 from services.query_logger import query_logger
 
 
@@ -292,18 +293,44 @@ def test_search_result_count_extracted(capture_client: tuple) -> None:
     assert capture.rows[0]["result_count"] == expected_count
 
 
-# ── Test: Category not found status ──────────────────────────────
+# ── Test: Not-found and rejected statuses ─────────────────────────
 
 
-def test_leaderboard_not_found_status(capture_client: tuple) -> None:
-    """Non-existent category should log result_status='not_found'."""
+def test_unknown_service_logs_not_found_status(capture_client: tuple) -> None:
+    """A lookup for a service that does not exist logs result_status='not_found'."""
     client, capture = capture_client
 
-    response = client.get("/v1/leaderboard/nonexistent-category-xyz")
-    assert response.status_code == 200  # API returns 200 with error field
+    response = client.get("/v1/services/nonexistent-service-xyz")
+    assert response.status_code == 404
 
     _flush_sync()
 
     assert len(capture.rows) >= 1
-    # The response has an error field saying "Category not found"
     assert capture.rows[0]["result_status"] == "not_found"
+
+
+def test_leaderboard_unknown_category_logs_error_status(
+    capture_client: tuple,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An unsupported category is rejected and logged with result_status='error'."""
+    client, capture = capture_client
+
+    # Categories come from scored services, so at least one score must exist.
+    fixture_fetch = leaderboard_routes.supabase_fetch
+
+    async def fetch_with_scored_service(path: str):
+        if path == "scores?select=service_slug":
+            return [{"service_slug": "stripe"}]
+        return await fixture_fetch(path)
+
+    monkeypatch.setattr(leaderboard_routes, "supabase_fetch", fetch_with_scored_service)
+
+    response = client.get("/v1/leaderboard/nonexistent-category-xyz")
+    assert response.status_code == 400
+    assert response.json()["error"]["message"] == "Invalid 'category' filter."
+
+    _flush_sync()
+
+    assert len(capture.rows) >= 1
+    assert capture.rows[0]["result_status"] == "error"

@@ -6,7 +6,9 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
+from fastapi.testclient import TestClient
 
+from app import app
 from db.repository import InMemoryProbeRepository, StoredProbe
 from services.probe_scheduler import ProbeScheduler, ProbeSpec
 from services.probes import ProbeService
@@ -726,3 +728,16 @@ def test_scheduler_guardrails_apply_interval_floor_and_failure_backoff(
     assert cadence["base_interval_minutes"] == 5
     assert cadence["consecutive_failures"] == 2
     assert cadence["next_interval_minutes"] == 20
+
+
+@pytest.mark.parametrize("path", ["/v1/probes/run", "/v1/probes/schedule/run"])
+def test_probe_write_routes_reject_wrong_admin_key(path: str) -> None:
+    """Probe execution is admin-only: a wrong key is rejected."""
+    response = TestClient(app).post(
+        path,
+        json={"service_slug": "stripe", "dry_run": True},
+        headers={"X-Rhumb-Admin-Key": "wrong-admin-key"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or missing admin key."

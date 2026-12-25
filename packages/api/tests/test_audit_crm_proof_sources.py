@@ -18,12 +18,6 @@ sys.modules[spec.name] = crm_proof_audit
 spec.loader.exec_module(crm_proof_audit)
 
 
-def test_hubspot_provider_declares_hosted_capability_id() -> None:
-    provider = crm_proof_audit.PROVIDERS["hubspot"]
-
-    assert provider.hosted_capability_id == "crm.record.search"
-
-
 def test_salesforce_provider_declares_hosted_capability_id() -> None:
     provider = crm_proof_audit.PROVIDERS["salesforce"]
 

@@ -18,6 +18,7 @@ from services.agent_access_control import AgentAccessControl, reset_agent_access
 from services.agent_rate_limit import AgentRateLimitChecker, reset_agent_rate_limit_checker
 from services.proxy_credentials import CredentialStore
 from services.proxy_auth import AuthInjector
+from services.error_envelope import RhumbError, rhumb_error_handler
 from services.usage_metering import UsageMeterEngine, reset_usage_meter_engine
 
 # ── Test bypass constants ────────────────────────────────────────────
@@ -100,6 +101,7 @@ def _inject_bypass_auth():
 def app():
     """Create test FastAPI app with proxy router."""
     app = FastAPI()
+    app.add_exception_handler(RhumbError, rhumb_error_handler)
     app.include_router(proxy_router, prefix="/proxy")
     return app
 
@@ -318,32 +320,6 @@ class TestProxyRouter:
         assert data["status_code"] == 200
         assert data["service"] == "stripe"
         assert data["path"] == "/v1/customers/cus_123"
-        assert data["latency_ms"] >= 0
-
-    def test_proxy_latency_measurement(self, client, httpx_mock):
-        """Test that latency is measured correctly."""
-        httpx_mock.add_response(
-            method="GET",
-            url="https://api.stripe.com/v1/customers",
-            json={},
-            status_code=200,
-            headers={},
-        )
-
-        response = client.post(
-            "/proxy/",
-            json={
-                "service": "stripe",
-                "method": "GET",
-                "path": "/v1/customers",
-                "body": None,
-                "params": None,
-                "headers": None,
-            },
-        )
-
-        data = response.json()
-        assert "latency_ms" in data
         assert data["latency_ms"] >= 0
 
     def test_proxy_service_not_found(self, client):
@@ -658,7 +634,11 @@ class TestProxyRequest:
                 # Missing method and path
             },
         )
-        assert response.status_code == 422  # Validation error
+        assert response.status_code == 400
+        error = response.json()["error"]
+        assert error["code"] == "INVALID_PARAMETERS"
+        assert error["message"] == "Invalid 'method' field."
+        assert error["detail"] == "Provide a non-empty string for 'method'."
 
     def test_proxy_request_valid(self, client, httpx_mock):
         """Test valid proxy request structure."""

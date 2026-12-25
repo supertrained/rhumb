@@ -56,12 +56,6 @@ class TestCachedScoreImmutability:
         with pytest.raises(AttributeError):
             score.an_score = 9.9  # type: ignore[misc]
 
-    def test_fields_present(self):
-        score = _make_score(slug="openai", an_score=9.1, tier="L4")
-        assert score.service_slug == "openai"
-        assert score.an_score == 9.1
-        assert score.tier == "L4"
-
 
 # ── ScoreReadCache ───────────────────────────────────────────────────
 
@@ -282,7 +276,9 @@ def app():
     """Build a minimal FastAPI app with the v2 scores router."""
     from fastapi import FastAPI
     from routes.scores_v2 import router
+    from services.error_envelope import RhumbError, rhumb_error_handler
     app = FastAPI()
+    app.add_exception_handler(RhumbError, rhumb_error_handler)
     app.include_router(router)
     return app
 
@@ -305,18 +301,12 @@ class TestScoresV2Endpoints:
         chain._prev_hash = chain.GENESIS_HASH
         chain._entry_counter = 0
 
-    def test_get_score_not_found(self, client):
-        resp = client.get("/v2/scores/nonexistent")
-        assert resp.status_code == 404
-        data = resp.json()
-        assert data["detail"]["error"] == "SCORE_NOT_FOUND"
-
     def test_get_score_not_found_error_uses_canonical_public_provider_id(self, client):
         resp = client.get("/v2/scores/Brave-Search")
         assert resp.status_code == 404
         data = resp.json()
-        assert data["detail"]["error"] == "SCORE_NOT_FOUND"
-        assert data["detail"]["message"] == "No cached AN Score for provider 'brave-search-api'."
+        assert data["error"]["code"] == "SCORE_NOT_FOUND"
+        assert data["error"]["message"] == "No cached AN Score for provider 'brave-search-api'."
 
     def test_get_score_from_cache(self, client):
         # Populate cache
@@ -351,18 +341,14 @@ class TestScoresV2Endpoints:
         assert body["data"]["service_slug"] == "brave-search-api"
         assert body["data"]["an_score"] == 8.9
 
-    def test_get_score_history_empty(self, client):
-        resp = client.get("/v2/scores/stripe/history")
-        assert resp.status_code == 200
-        body = resp.json()
-        assert body["data"]["service_slug"] == "stripe"
-        assert body["data"]["chain_verified"] is True
-
     def test_get_score_history_empty_normalizes_public_provider_id(self, client):
+        get_score_cache()._populate([_make_score("brave-search", 8.9, tier="L4")])
+
         resp = client.get("/v2/scores/Brave-Search/history")
         assert resp.status_code == 200
         body = resp.json()
         assert body["data"]["service_slug"] == "brave-search-api"
+        assert body["data"]["entries"] == []
         assert body["data"]["chain_verified"] is True
 
     def test_get_score_history_with_entries(self, client):

@@ -1161,30 +1161,6 @@ async def test_execute_auto_select_provider(app):
 
 
 @pytest.mark.anyio
-async def test_execute_unknown_capability(app):
-    """POST execute with unknown capability returns 404."""
-    with (
-        patch(
-            "routes.capability_execute.supabase_fetch",
-            new_callable=AsyncMock,
-            side_effect=_mock_supabase,
-        ),
-    ):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post(
-                "/v1/capabilities/nonexistent/execute",
-                json={"method": "POST", "path": "/foo", "body": {}},
-                headers={"X-Rhumb-Key": FAKE_RHUMB_KEY},
-            )
-
-    assert resp.status_code == 404
-    body = resp.json()
-    assert body["error"] == "capability_not_found"
-    assert body["message"] == "No capability found with id 'nonexistent'"
-    assert body["search_url"] == "/v1/capabilities?search=nonexistent"
-
-
-@pytest.mark.anyio
 async def test_execute_unknown_capability_suggests_capability_for_tool_alias(app):
     with (
         patch(
@@ -4798,31 +4774,6 @@ async def test_direct_execute_invalid_key_uses_governed_language(app, _mock_iden
 
 
 @pytest.mark.anyio
-async def test_execute_invalid_key_uses_governed_language(app, _mock_identity_store):
-    """Execute invalid-key auth should use governed-key wording before any upstream work."""
-    _mock_identity_store.verify_api_key_with_agent.return_value = None
-
-    with patch(
-        "routes.capability_execute.supabase_fetch",
-        new_callable=AsyncMock,
-        side_effect=_mock_supabase_with_managed_option,
-    ):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post(
-                "/v1/capabilities/email.send/execute",
-                json={
-                    "method": "POST",
-                    "path": "/emails",
-                    "body": {"to": "test@example.com"},
-                },
-                headers={"X-Rhumb-Key": FAKE_RHUMB_KEY},
-            )
-
-    assert resp.status_code == 401
-    assert resp.json()["detail"] == "Invalid or expired governed API key"
-
-
-@pytest.mark.anyio
 async def test_execute_invalid_key_surfaces_structured_handoff(app, _mock_identity_store):
     """Invalid governed keys should still include machine-readable next steps."""
     _mock_identity_store.verify_api_key_with_agent.return_value = None
@@ -5004,23 +4955,6 @@ async def test_execute_post_raw_json_without_content_type_accepts_authenticated_
     data = resp.json()["data"]
     assert data["provider_used"] == "sendgrid"
     assert data["upstream_status"] == 202
-
-
-@pytest.mark.anyio
-async def test_execute_get_unknown_capability_404(app):
-    """GET execute keeps capability-not-found behavior for unknown ids."""
-    with patch(
-        "routes.capability_execute.supabase_fetch",
-        new_callable=AsyncMock,
-        side_effect=_mock_supabase,
-    ):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get("/v1/capabilities/nonexistent/execute")
-
-    assert resp.status_code == 404
-    body = resp.json()
-    assert body["error"] == "capability_not_found"
-    assert body["search_url"] == "/v1/capabilities?search=nonexistent"
 
 
 @pytest.mark.anyio

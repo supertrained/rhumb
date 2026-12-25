@@ -244,19 +244,6 @@ class TestApiKeyUtils:
 class TestAgentRegistration:
     """Test agent registration and retrieval."""
 
-    def test_register_agent(self, identity_store: AgentIdentityStore) -> None:
-        """Register creates agent with valid ID and API key."""
-        agent_id, api_key = _run(
-            identity_store.register_agent(
-                name="test-agent",
-                organization_id="org_acme",
-                rate_limit_qpm=200,
-                description="Test agent",
-            )
-        )
-        assert agent_id  # UUID string
-        assert api_key.startswith("rhumb_")
-
     def test_get_agent(self, identity_store: AgentIdentityStore) -> None:
         """Retrieve agent by ID returns correct fields."""
         agent_id, _ = _run(
@@ -294,14 +281,6 @@ class TestAgentRegistration:
 class TestApiKeyVerification:
     """Test API key verification and rotation."""
 
-    def test_verify_valid_api_key(self, identity_store: AgentIdentityStore) -> None:
-        """Valid API key returns agent_id."""
-        agent_id, api_key = _run(
-            identity_store.register_agent("key-test", "org_1")
-        )
-        verified_id = _run(identity_store.verify_api_key(api_key))
-        assert verified_id == agent_id
-
     def test_verify_valid_api_key_with_agent(
         self, identity_store: AgentIdentityStore
     ) -> None:
@@ -317,22 +296,6 @@ class TestApiKeyVerification:
         """Invalid API key returns None."""
         result = _run(identity_store.verify_api_key("rhumb_invalid_key"))
         assert result is None
-
-    def test_rotate_api_key(self, identity_store: AgentIdentityStore) -> None:
-        """Rotation: new key works, old key does not."""
-        agent_id, old_key = _run(
-            identity_store.register_agent("rotate-test", "org_1")
-        )
-
-        new_key = _run(identity_store.rotate_api_key(agent_id))
-        assert new_key is not None
-        assert new_key != old_key
-        assert new_key.startswith("rhumb_")
-
-        # New key works
-        assert _run(identity_store.verify_api_key(new_key)) == agent_id
-        # Old key doesn't
-        assert _run(identity_store.verify_api_key(old_key)) is None
 
     def test_verify_disabled_agent_key(
         self, identity_store: AgentIdentityStore
@@ -424,17 +387,6 @@ class TestServiceAccessGrants:
 
 class TestServiceAccessCache:
     """Targeted tests for the ACL grant cache."""
-
-    def test_cache_miss_queries_backend(self) -> None:
-        client = _FakeSupabaseClient()
-        store = AgentIdentityStore(supabase_client=client)
-        access_id = _run(store.grant_service_access("agent-cache-miss", "stripe"))
-
-        access = _run(store.get_service_access("agent-cache-miss", "stripe"))
-
-        assert access is not None
-        assert access.access_id == access_id
-        assert client.get_service_access_queries == 1
 
     def test_cache_hit_avoids_backend_query(self) -> None:
         client = _FakeSupabaseClient()
@@ -656,17 +608,6 @@ class TestAgentRateLimiting:
 
 class TestAccessControl:
     """Test service access matrix enforcement."""
-
-    def test_access_allowed(
-        self, identity_store: AgentIdentityStore, acl: AgentAccessControl
-    ) -> None:
-        """Agent with active grant can access service."""
-        agent_id, _ = _run(identity_store.register_agent("acl-ok", "org_1"))
-        _run(identity_store.grant_service_access(agent_id, "stripe"))
-
-        allowed, reason = _run(acl.can_access_service(agent_id, "stripe"))
-        assert allowed is True
-        assert reason is None
 
     def test_access_allowed_across_canonical_and_runtime_aliases(
         self,

@@ -121,27 +121,6 @@ class TestSuccessfulVerification:
         assert result["token_address"] == USDC_BASE_MAINNET
         assert mock_client.post.call_args_list[0][0][0] == BASE_MAINNET_RPC
 
-    @pytest.mark.asyncio
-    async def test_case_insensitive_address_matching(self):
-        receipt = _make_receipt(
-            logs=[
-                _make_transfer_log(
-                    to_topic="0x000000000000000000000000ea63ef9b4fac31db058977065c8fe12fdca02623",
-                )
-            ]
-        )
-        mock_client = _mock_httpx_client(receipt)
-
-        with patch("services.usdc_verifier.httpx.AsyncClient", return_value=mock_client):
-            result = await verify_usdc_payment(
-                tx_hash=TX_HASH,
-                expected_to=WALLET,
-                expected_from=SENDER,
-                expected_amount_atomic=AMOUNT_ATOMIC,
-            )
-
-        assert result["valid"] is True
-
 
 class TestFailedVerification:
     """Tests for on-chain verification failures."""

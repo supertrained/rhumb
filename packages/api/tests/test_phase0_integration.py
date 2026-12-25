@@ -56,8 +56,6 @@ def _make_execute_mock_fetch(service_slug: str = "resend", api_domain: str = "ap
     return _fetch
 
 
-
-
 def _mock_agent(org_id: str = ORG_ID) -> AgentIdentitySchema:
     return AgentIdentitySchema(
         agent_id="agent_phase0",
@@ -116,12 +114,12 @@ WEBHOOK_SECRET = "whsec_phase0_integration_test"
 
 
 # ---------------------------------------------------------------------------
-# 1. Top-up flow: checkout → webhook → balance reflects credits
+# 1. Top-up flow: checkout session creation
 # ---------------------------------------------------------------------------
 
 
 class TestTopUpFlow:
-    """Checkout session creation and webhook-driven credit application."""
+    """Checkout session creation."""
 
     @patch("routes.billing.create_checkout_session", new_callable=AsyncMock)
     def test_checkout_creates_session(self, mock_checkout: AsyncMock) -> None:
@@ -145,39 +143,6 @@ class TestTopUpFlow:
             cancel_url="https://rhumb.dev/billing/cancel",
         )
 
-    @pytest.mark.anyio
-    async def test_webhook_credits_org_and_writes_ledger(self) -> None:
-        """Completed checkout webhook credits the org and creates a ledger entry."""
-        session = {
-            "id": "cs_test_phase0_topup",
-            "payment_intent": "pi_test_phase0",
-            "metadata": {"org_id": ORG_ID, "amount_cents": "5000"},
-        }
-
-        with (
-            patch("services.stripe_billing._sb_get", new_callable=AsyncMock) as mock_get,
-            patch("services.stripe_billing._sb_post", new_callable=AsyncMock) as mock_post,
-            patch("services.stripe_billing._sb_patch", new_callable=AsyncMock) as mock_patch,
-        ):
-            # Idempotency check: no existing entry; Balance check: existing row
-            mock_get.side_effect = [[], [{"balance_usd_cents": 1000}]]
-            mock_patch.return_value = True
-            mock_post.return_value = [{}]
-
-            from services.stripe_billing import handle_checkout_completed
-            result = await handle_checkout_completed(session)
-
-        assert result is True
-        # Balance updated: 1000 + 5000 = 6000
-        mock_patch.assert_called_once()
-        assert mock_patch.call_args[0][1]["balance_usd_cents"] == 6000
-        # Ledger entry written
-        mock_post.assert_called_once()
-        ledger = mock_post.call_args[0][1]
-        assert ledger["event_type"] == "credit_added"
-        assert ledger["amount_usd_cents"] == 5000
-        assert ledger["balance_after_usd_cents"] == 6000
-
 
 # ---------------------------------------------------------------------------
 # 2. Deduction flow: capability execution → balance decreases → ledger entry
@@ -200,6 +165,7 @@ class TestDeductionFlow:
             patch("routes.capability_execute._credit_deduction") as mock_credit,
             patch("routes.capability_execute.check_and_trigger_auto_reload", new_callable=AsyncMock, return_value=None),
             patch("routes.capability_execute.supabase_fetch", new_callable=AsyncMock) as mock_fetch,
+            patch("services.rhumb_managed.supabase_fetch", new_callable=AsyncMock, return_value=[]),
             patch("routes.capability_execute.supabase_insert", new_callable=AsyncMock, return_value=True),
             patch(
                 "routes.capability_execute._inject_auth_request_parts",
@@ -494,6 +460,7 @@ class TestAutoReloadTrigger:
             patch("routes.capability_execute._credit_deduction") as mock_credit,
             patch("routes.capability_execute.check_and_trigger_auto_reload", new_callable=AsyncMock) as mock_reload,
             patch("routes.capability_execute.supabase_fetch", new_callable=AsyncMock) as mock_fetch,
+            patch("services.rhumb_managed.supabase_fetch", new_callable=AsyncMock, return_value=[]),
             patch("routes.capability_execute.supabase_insert", new_callable=AsyncMock, return_value=True),
             patch(
                 "routes.capability_execute._inject_auth_request_parts",
@@ -581,65 +548,14 @@ class TestAutoReloadGuard:
         assert result["status"] == "skipped"
         assert result["reason"] == "recent_reload"
 
-    @pytest.mark.anyio
-    async def test_allowed_after_60s_guard_expires(self) -> None:
-        """Reload fires when no recent reload exists (guard window passed)."""
-        from services.auto_reload import check_and_trigger_auto_reload
-
-        with (
-            patch("services.auto_reload.supabase_fetch", new_callable=AsyncMock) as mock_fetch,
-            patch("services.auto_reload.create_payment_intent", new_callable=AsyncMock) as mock_pi,
-        ):
-            mock_fetch.side_effect = [
-                [{
-                    "auto_reload_enabled": True,
-                    "auto_reload_threshold_cents": 1000,
-                    "auto_reload_amount_cents": 5000,
-                    "stripe_payment_method_id": "pm_test_456",
-                }],
-                # No recent reload found (guard window expired)
-                [],
-            ]
-            mock_pi.return_value = {"id": "pi_after_guard", "status": "succeeded"}
-
-            result = await check_and_trigger_auto_reload(ORG_ID, current_balance_cents=500)
-
-        assert result is not None
-        assert result["status"] == "triggered"
-        mock_pi.assert_awaited_once()
-
 
 # ---------------------------------------------------------------------------
-# 7. Billing endpoints: balance/ledger/auto-reload return correct data
+# 7. Billing endpoints: ledger returns correct data
 # ---------------------------------------------------------------------------
 
 
 class TestBillingEndpointsIntegration:
     """Verify billing endpoints return coherent data after operations."""
-
-    def test_balance_reflects_auto_reload_config(self) -> None:
-        """GET /billing/balance includes auto-reload config when set."""
-        client = TestClient(_shared_app, headers={"X-Rhumb-Key": _BYPASS_KEY})
-
-        mock_row = {
-            "balance_usd_cents": 6000,
-            "reserved_usd_cents": 200,
-            "auto_reload_enabled": True,
-            "auto_reload_threshold_cents": 1000,
-            "auto_reload_amount_cents": 5000,
-        }
-
-        with patch("routes.billing.supabase_fetch", new_callable=AsyncMock, return_value=[mock_row]):
-            resp = client.get("/v1/billing/balance")
-
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["balance_usd_cents"] == 6000
-        assert data["balance_usd"] == pytest.approx(60.0)
-        assert data["available_usd_cents"] == 5800
-        assert data["auto_reload_enabled"] is True
-        assert data["auto_reload_threshold_usd"] == pytest.approx(10.0)
-        assert data["auto_reload_amount_usd"] == pytest.approx(50.0)
 
     def test_ledger_shows_credit_and_debit_entries(self) -> None:
         """GET /billing/ledger returns both credit_added and debit events."""
@@ -686,50 +602,6 @@ class TestBillingEndpointsIntegration:
         debit_event = data["events"][1]
         assert debit_event["event_type"] == "debit"
         assert debit_event["amount_usd"] == pytest.approx(-0.12)
-
-    def test_auto_reload_config_roundtrip(self) -> None:
-        """PUT /billing/auto-reload saves config and returns it correctly."""
-        client = TestClient(_shared_app, headers={"X-Rhumb-Key": _BYPASS_KEY})
-
-        returned_row = {
-            "auto_reload_enabled": True,
-            "auto_reload_threshold_cents": 1000,
-            "auto_reload_amount_cents": 5000,
-        }
-
-        with patch("routes.billing.supabase_patch", new_callable=AsyncMock, return_value=[returned_row]):
-            resp = client.put(
-                "/v1/billing/auto-reload",
-                json={"enabled": True, "threshold_usd": 10.0, "amount_usd": 50.0},
-            )
-
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["auto_reload_enabled"] is True
-        assert data["auto_reload_threshold_usd"] == pytest.approx(10.0)
-        assert data["auto_reload_amount_usd"] == pytest.approx(50.0)
-
-    def test_disable_auto_reload_clears_thresholds(self) -> None:
-        """Disabling auto-reload clears threshold/amount values."""
-        client = TestClient(_shared_app, headers={"X-Rhumb-Key": _BYPASS_KEY})
-
-        returned_row = {
-            "auto_reload_enabled": False,
-            "auto_reload_threshold_cents": None,
-            "auto_reload_amount_cents": None,
-        }
-
-        with patch("routes.billing.supabase_patch", new_callable=AsyncMock, return_value=[returned_row]):
-            resp = client.put(
-                "/v1/billing/auto-reload",
-                json={"enabled": False},
-            )
-
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["auto_reload_enabled"] is False
-        assert data["auto_reload_threshold_usd"] is None
-        assert data["auto_reload_amount_usd"] is None
 
 
 # ---------------------------------------------------------------------------

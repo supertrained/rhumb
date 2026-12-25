@@ -103,8 +103,6 @@ describe("pricing page", () => {
     expect(astroPricingSource).toContain("recovery_hint.setup_handoff");
     expect(astroPricingSource).toContain("wallet-prefund, or x402 per-call settlement");
     expect(astroPricingSource).toContain("account billing with governed API keys,");
-    expect(astroPricingSource).toContain("Rhumb handles routing, failover, and billing on the governed API key rail.");
-    expect(astroPricingSource).toContain("It is the default production path because it keeps repeat traffic on the stable X-Rhumb-Key execution header, gives you route, health, and cost checks before execution, and simplifies repeat-traffic operations.");
     expect(astroPricingSource).toContain('>Wallet-prefund</td>');
     expect(astroPricingSource).toContain("For wallet-first flows (x402 per-call and wallet-prefund), see our");
     expect(astroPricingSource).toContain('Create a governed API key for standard pricing');

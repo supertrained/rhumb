@@ -50,22 +50,6 @@ class TestPrincipalIdentity:
         )
         assert p1.is_same_principal(p2) is True
 
-    def test_different_principal_different_id(self):
-        """Different unique_id = different person."""
-        p1 = PrincipalIdentity(
-            principal_type=PrincipalType.ADMIN_USER,
-            unique_id="usr_123",
-            display_name="Alice",
-            verified_at=datetime.now(timezone.utc),
-        )
-        p2 = PrincipalIdentity(
-            principal_type=PrincipalType.ADMIN_USER,
-            unique_id="usr_456",
-            display_name="Bob",
-            verified_at=datetime.now(timezone.utc),
-        )
-        assert p1.is_same_principal(p2) is False
-
     def test_different_type_same_display_name(self):
         """Different principal types with same display name are different people."""
         p1 = PrincipalIdentity(

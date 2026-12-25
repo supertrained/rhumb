@@ -160,8 +160,8 @@ async def test_proxy_success_path_returns_before_finalizer_finishes() -> None:
 
     started = time.perf_counter()
     response = await proxy_module.proxy_request(
-        proxy_module.ProxyRequest(service="stripe", method="GET", path="/v1/customers"),
         BackgroundTasks(),
+        {"service": "stripe", "method": "GET", "path": "/v1/customers"},
         x_rhumb_key=api_key,
     )
     elapsed_ms = (time.perf_counter() - started) * 1000

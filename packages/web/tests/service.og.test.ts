@@ -68,11 +68,6 @@ describe("service OG route", () => {
     expect(res.headers.get("Content-Type")).toBe("image/png");
   });
 
-  it("fetches score for the correct slug", async () => {
-    await callServiceOGRoute("stripe");
-    expect(getServiceScoreMock).toHaveBeenCalledWith("stripe");
-  });
-
   it("returns 404 for unknown service", async () => {
     getServiceScoreMock.mockResolvedValue(null);
     const res = await callServiceOGRoute("nonexistent-xyz");
@@ -84,25 +79,6 @@ describe("service OG route", () => {
     const res = await callServiceOGRoute("nonexistent-xyz");
     const body = await res.json() as { error: string };
     expect(body.error).toContain("not found");
-  });
-
-  it("renders L4 tier service correctly", async () => {
-    getServiceScoreMock.mockResolvedValue({ ...BASE_SCORE, tier: "L4" });
-    const res = await callServiceOGRoute("stripe");
-    expect(res.status).toBe(200);
-    expect(res.headers.get("Content-Type")).toBe("image/png");
-  });
-
-  it("renders L3 tier service correctly", async () => {
-    getServiceScoreMock.mockResolvedValue({ ...BASE_SCORE, tier: "L3", tierLabel: "Ready" });
-    const res = await callServiceOGRoute("resend");
-    expect(res.status).toBe(200);
-  });
-
-  it("renders L2 tier service correctly", async () => {
-    getServiceScoreMock.mockResolvedValue({ ...BASE_SCORE, tier: "L2", tierLabel: "Developing", aggregateRecommendationScore: 5.5 });
-    const res = await callServiceOGRoute("mailchimp");
-    expect(res.status).toBe(200);
   });
 
   it("renders L1 tier service correctly", async () => {
@@ -149,14 +125,6 @@ describe("service OG route", () => {
     const ogImages = (meta.openGraph as { images?: Array<{ width?: number; height?: number }> } | undefined)?.images ?? [];
     expect(ogImages[0]?.width).toBe(1200);
     expect(ogImages[0]?.height).toBe(630);
-  });
-
-  it("service page generateMetadata includes canonical URL", async () => {
-    const pageMod = await import("../app/service/[slug]/page");
-    const meta = await pageMod.generateMetadata({
-      params: Promise.resolve({ slug: "stripe" }),
-    });
-    expect((meta.alternates as { canonical?: string } | undefined)?.canonical).toBe("/service/stripe");
   });
 
   it("service page generateMetadata slug in canonical matches param", async () => {

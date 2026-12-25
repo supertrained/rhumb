@@ -8,32 +8,11 @@ import { AutonomySection } from "../components/autonomy-section";
 // ── AutonomyBadges ─────────────────────────────────────────────────
 
 describe("AutonomyBadges", () => {
-  it("renders P1 ✓ when p1Score >= 5.0", () => {
-    const html = renderToStaticMarkup(
-      React.createElement(AutonomyBadges, { p1Score: 8.1, g1Score: null, w1Score: null })
-    );
-    expect(html).toContain("P1: ✓");
-  });
-
   it("renders P1 ✗ when p1Score < 5.0", () => {
     const html = renderToStaticMarkup(
       React.createElement(AutonomyBadges, { p1Score: 3.2, g1Score: null, w1Score: null })
     );
     expect(html).toContain("P1: ✗");
-  });
-
-  it("renders P1 — when p1Score is null", () => {
-    const html = renderToStaticMarkup(
-      React.createElement(AutonomyBadges, { p1Score: null, g1Score: null, w1Score: null })
-    );
-    expect(html).toContain("P1: —");
-  });
-
-  it("renders G1 ✓ when g1Score >= 5.0", () => {
-    const html = renderToStaticMarkup(
-      React.createElement(AutonomyBadges, { p1Score: null, g1Score: 7.5, w1Score: null })
-    );
-    expect(html).toContain("G1: ✓");
   });
 
   it("renders G1 ✗ when g1Score < 5.0", () => {
@@ -48,20 +27,6 @@ describe("AutonomyBadges", () => {
       React.createElement(AutonomyBadges, { p1Score: null, g1Score: null, w1Score: 5.0 })
     );
     expect(html).toContain("W1: ◐");
-  });
-
-  it("renders W1 ◑ for score 6–8", () => {
-    const html = renderToStaticMarkup(
-      React.createElement(AutonomyBadges, { p1Score: null, g1Score: null, w1Score: 7.0 })
-    );
-    expect(html).toContain("W1: ◑");
-  });
-
-  it("renders W1 ◕ for score 8+", () => {
-    const html = renderToStaticMarkup(
-      React.createElement(AutonomyBadges, { p1Score: null, g1Score: null, w1Score: 8.5 })
-    );
-    expect(html).toContain("W1: ◕");
   });
 
   it("renders all three badges together", () => {

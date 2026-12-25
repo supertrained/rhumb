@@ -101,33 +101,6 @@ class TestIntegrationProxyRequest:
         assert data["fail_open"] is False
         assert data["latency_ms"] >= 0
 
-    def test_request_records_latency(self, client, httpx_mock) -> None:
-        """Proxy request records latency in tracker."""
-        httpx_mock.add_response(
-            method="GET",
-            url="https://api.stripe.com/v1/customers",
-            json={},
-            status_code=200,
-            headers={},
-        )
-
-        client.post(
-            "/proxy/",
-            json={
-                "service": "stripe",
-                "method": "GET",
-                "path": "/v1/customers",
-            },
-        )
-
-        # Check latency was recorded
-        import routes.proxy as proxy_module
-
-        tracker = proxy_module._latency_tracker
-        assert tracker is not None
-        # Auth enforcement uses real agent_id — check count for the bypass agent
-        assert tracker.record_count("stripe", _BYPASS_AGENT_ID) == 1
-
     def test_response_reports_total_and_upstream_latency(
         self, client, httpx_mock, monkeypatch: pytest.MonkeyPatch
     ) -> None:

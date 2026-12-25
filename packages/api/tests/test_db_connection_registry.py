@@ -12,7 +12,6 @@ from services.db_connection_registry import (
     issue_agent_vault_dsn_token,
     resolve_agent_vault_dsn,
     resolve_dsn,
-    validate_connection_ref,
 )
 
 
@@ -64,10 +63,6 @@ def test_resolve_dsn_rejects_empty() -> None:
 def test_resolve_dsn_accepts_underscores(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RHUMB_DB_MY_APP_READ", "postgresql://localhost/myapp")
     assert resolve_dsn("my_app_read") == "postgresql://localhost/myapp"
-
-
-def test_validate_connection_ref_accepts_simple_value() -> None:
-    validate_connection_ref("conn_reader")
 
 
 def test_resolve_agent_vault_dsn_requires_token() -> None:

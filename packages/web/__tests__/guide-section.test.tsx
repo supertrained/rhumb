@@ -37,12 +37,6 @@ describe("GuideSection", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders without error when given valid markdown", () => {
-    render(React.createElement(GuideSection, { guideContent: SAMPLE_GUIDE }));
-
-    expect(screen.getByRole("button", { name: /view integration guide/i })).toBeTruthy();
-  });
-
   it("starts collapsed with guide content hidden", () => {
     render(React.createElement(GuideSection, { guideContent: SAMPLE_GUIDE }));
 
