@@ -10,7 +10,7 @@ const dataset = YAML.parse(datasetContent);
 describe("Initial Dataset Schema Validation", () => {
   it("should have valid metadata section", () => {
     expect(dataset.metadata).toBeDefined();
-    expect(dataset.metadata.curated_at).toBeDefined();
+    expect(Date.parse(dataset.metadata.curated_at)).toBeGreaterThan(0);
     expect(dataset.metadata.total_services).toBe(50);
     expect(dataset.metadata.categories).toBe(10);
   });

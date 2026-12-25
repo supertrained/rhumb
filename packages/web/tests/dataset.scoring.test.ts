@@ -22,10 +22,12 @@ const datasetSlugs: string[] = dataset.services.map((s: { slug: string }) => s.s
 
 let scoringResult: ScoringRunResult;
 // The run writes its results to a file. Keep that out of the tracked artifacts folder.
-const resultsDir = fs.mkdtempSync(path.join(os.tmpdir(), "dataset-scores-"));
-const artifactPath = path.join(resultsDir, "dataset-scores.json");
+let resultsDir: string;
+let artifactPath: string;
 
 beforeAll(async () => {
+  resultsDir = fs.mkdtempSync(path.join(os.tmpdir(), "dataset-scores-"));
+  artifactPath = path.join(resultsDir, "dataset-scores.json");
   scoringResult = await runDatasetScoring({ dryRun: true, outputPath: artifactPath });
 }, 30_000);
 
