@@ -3,7 +3,6 @@
 Covers:
 - is_configured() with various env combinations
 - verify_and_settle() prefers local settlement when available
-- verify_and_settle() falls back to facilitator on local on-chain failure
 - verify_and_settle() uses facilitator when only facilitator is configured
 - verify_and_settle() raises when neither path is configured
 - Facilitator-only paths (existing behavior preserved)

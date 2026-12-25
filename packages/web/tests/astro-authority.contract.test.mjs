@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const ROOT_LLMS = readFileSync(new URL("../../../llms.txt", import.meta.url), "utf8");
 const ASTRO_LLMS_ROUTE = readFileSync(
   new URL("../../astro-web/src/pages/llms.txt.ts", import.meta.url),
   "utf8"

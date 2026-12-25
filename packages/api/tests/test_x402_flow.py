@@ -5,7 +5,6 @@ Tests the end-to-end flow of:
 - X-Payment with invalid transaction → 402
 - X-Payment with already-used transaction → 402 "already used"
 - No X-Payment → normal credit flow (existing behavior unchanged)
-- No X-Payment + no credits → 402 x402 response (existing behavior)
 """
 
 from __future__ import annotations
@@ -308,7 +307,6 @@ def _build_common_patches(
     verification_result=None,
     existing_receipt=None,
     org_credits=None,
-    budget_result=None,
     credit_result=None,
 ):
     """Return a dict of common patches for the x402 flow tests."""
@@ -320,7 +318,7 @@ def _build_common_patches(
 
     mock_enforcer = MagicMock()
     mock_enforcer.check_and_decrement = AsyncMock(
-        return_value=budget_result or _make_budget_allowed()
+        return_value=_make_budget_allowed()
     )
     mock_enforcer.release = AsyncMock()
 

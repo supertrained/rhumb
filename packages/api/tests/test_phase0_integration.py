@@ -114,12 +114,12 @@ WEBHOOK_SECRET = "whsec_phase0_integration_test"
 
 
 # ---------------------------------------------------------------------------
-# 1. Top-up flow: checkout → webhook → balance reflects credits
+# 1. Top-up flow: checkout session creation
 # ---------------------------------------------------------------------------
 
 
 class TestTopUpFlow:
-    """Checkout session creation and webhook-driven credit application."""
+    """Checkout session creation."""
 
     @patch("routes.billing.create_checkout_session", new_callable=AsyncMock)
     def test_checkout_creates_session(self, mock_checkout: AsyncMock) -> None:
@@ -550,7 +550,7 @@ class TestAutoReloadGuard:
 
 
 # ---------------------------------------------------------------------------
-# 7. Billing endpoints: balance/ledger/auto-reload return correct data
+# 7. Billing endpoints: ledger returns correct data
 # ---------------------------------------------------------------------------
 
 
