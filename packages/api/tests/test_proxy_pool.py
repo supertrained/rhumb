@@ -8,16 +8,22 @@ import pytest
 from services.proxy_pool import PoolManager, PoolMetrics
 
 
+def _quick_shutdown(manager: PoolManager) -> PoolManager:
+    """Most tests shut down while still holding a connection: do not sit out the real wait."""
+    manager.SHUTDOWN_DRAIN_SECONDS = 0.1
+    return manager
+
+
 @pytest.fixture
 def pool() -> PoolManager:
     """Create a fresh pool manager for each test."""
-    return PoolManager()
+    return _quick_shutdown(PoolManager())
 
 
 @pytest.fixture
 def pool_with_redis(fake_redis) -> PoolManager:
     """Create a pool manager with fakeredis."""
-    return PoolManager(redis_client=fake_redis)
+    return _quick_shutdown(PoolManager(redis_client=fake_redis))
 
 
 @pytest.fixture
@@ -236,6 +242,19 @@ class TestPoolManagerShutdown:
         await pool.shutdown()
         assert pool.pool_count == 0
         assert pool.is_shutting_down is True
+
+    @pytest.mark.asyncio
+    async def test_shutdown_waits_for_a_connection_to_be_released(self, pool: PoolManager) -> None:
+        """Shutdown closes the clients only once the last connection is handed back."""
+        pool.SHUTDOWN_DRAIN_SECONDS = 30.0
+        await pool.acquire("stripe")
+        closing = asyncio.create_task(pool.shutdown())
+        await asyncio.sleep(0.15)
+        assert not closing.done()
+        assert pool.pool_count == 1
+        await pool.release("stripe")
+        await asyncio.wait_for(closing, timeout=10)  # well before the 30 s limit: the release ends it
+        assert pool.pool_count == 0
 
     @pytest.mark.asyncio
     async def test_acquire_after_shutdown_raises(self, pool: PoolManager) -> None:
